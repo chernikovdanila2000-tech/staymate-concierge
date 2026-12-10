@@ -13,11 +13,17 @@ const crypto = require('crypto');
 const { createInvoice: createNowPaymentsInvoice } = require('./nowpayments');
 const {
   BLOCKING_BOOKING_STATUSES,
+  findRoomByType,
   freeRoomsOfType,
   guestsPerRoom,
   summarizeAvailability,
   totalRooms,
+  validateGuestContact,
+  validateGuestCount,
+  validateGuestName,
+  validateStay,
 } = require('./availability');
+const { getDateContext } = require('./system-prompt');
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -32,12 +38,6 @@ const WFP_API_URL = 'https://api.wayforpay.com/api';
 // Публічний домен САМОГО СЕРВЕРА (Railway) — сюди WayForPay надсилає webhook
 // про оплату. Це НЕ маркетинговий сайт (Netlify) — там цього роуту немає.
 const API_BASE_URL = process.env.API_BASE_URL || 'http://localhost:3000';
-
-function nightsBetween(checkIn, checkOut) {
-  const ms = new Date(checkOut) - new Date(checkIn);
-  const nights = Math.round(ms / (1000 * 60 * 60 * 24));
-  return nights > 0 ? nights : 1;
-}
 
 function wfpSignature(fields) {
   const str = fields.join(';');
@@ -214,6 +214,13 @@ async function createCryptoSubscriptionInvoice({ orderId, plan, propertyName }) 
  */
 function createTools(propertyId, channel, chatId, businessType = 'hospitality') {
   async function checkAvailability({ check_in, check_out, guests, rooms } = {}) {
+    if (check_in || check_out) {
+      const stay = validateStay({ check_in, check_out, today: getDateContext().today });
+      if (!stay.ok) {
+        return { check_in: check_in || null, check_out: check_out || null, available_rooms: [], note: stay.error };
+      }
+    }
+
     let query = supabase
       .from('rooms')
       .select('room_type, price_per_night, capacity, description, quantity')
@@ -277,21 +284,31 @@ function createTools(propertyId, channel, chatId, businessType = 'hospitality') 
     };
   }
 
-  async function createBooking({ room_type, check_in, check_out, guest_name, guest_contact }) {
-    const { data: room, error: roomError } = await supabase
+  async function createBooking({ room_type, check_in, check_out, guests, guest_name, guest_contact }) {
+    // Check everything the guest said before touching rooms or payments.
+    const stay = validateStay({ check_in, check_out, today: getDateContext().today });
+    if (!stay.ok) return { ok: false, error: stay.error };
+    const nameError = validateGuestName(guest_name);
+    if (nameError) return { ok: false, error: nameError };
+    const contactError = validateGuestContact(guest_contact);
+    if (contactError) return { ok: false, error: contactError };
+
+    const { data: propertyRooms, error: roomError } = await supabase
       .from('rooms')
-      .select('room_type, price_per_night, quantity')
-      .eq('property_id', propertyId)
-      .eq('room_type', room_type)
-      .maybeSingle();
+      .select('room_type, price_per_night, quantity, capacity')
+      .eq('property_id', propertyId);
 
     if (roomError) {
       console.error('[createBooking] Supabase error (room lookup):', roomError);
       return { ok: false, error: 'Технічна помилка при пошуку номера.' };
     }
+    const room = findRoomByType(propertyRooms, room_type);
     if (!room) {
-      return { ok: false, error: `Тип номера "${room_type}" не знайдено серед доступних варіантів.` };
+      const names = (propertyRooms || []).map((r) => r.room_type).join(', ');
+      return { ok: false, error: `Тип номера "${room_type}" не знайдено. Номери цього готелю: ${names || 'ще не додані'}.` };
     }
+    const guestsError = validateGuestCount(guests, room.capacity);
+    if (guestsError) return { ok: false, error: guestsError };
 
     // Never trust the conversation alone: re-count rooms already held for
     // these dates, so a booking can't exceed how many rooms of this type exist.
@@ -299,7 +316,7 @@ function createTools(propertyId, channel, chatId, businessType = 'hospitality') 
       .from('bookings')
       .select('room_type')
       .eq('property_id', propertyId)
-      .eq('room_type', room_type)
+      .eq('room_type', room.room_type)
       .in('status', BLOCKING_BOOKING_STATUSES)
       .lt('check_in', check_out)
       .gt('check_out', check_in);
@@ -312,12 +329,12 @@ function createTools(propertyId, channel, chatId, businessType = 'hospitality') 
       return {
         ok: false,
         available_count: 0,
-        error: `На ці дати вільних номерів типу "${room_type}" вже немає (усього таких номерів: ${totalRooms(room)}). Запропонуй гостю інший тип номера або інші дати.`,
+        error: `На ці дати вільних номерів типу "${room.room_type}" вже немає (усього таких номерів: ${totalRooms(room)}). Запропонуй гостю інший тип номера або інші дати.`,
       };
     }
 
     const bookingId = 'BK' + Math.random().toString(36).slice(2, 8).toUpperCase();
-    const nights = nightsBetween(check_in, check_out);
+    const nights = stay.nights;
     const totalPrice = room.price_per_night * nights;
 
     // Якщо готель вказав власні реквізити для прямого переказу (Фаза 5 —
@@ -366,11 +383,11 @@ function createTools(propertyId, channel, chatId, businessType = 'hospitality') 
       .insert({
         booking_id: bookingId,
         property_id: propertyId,
-        room_type,
+        room_type: room.room_type,
         check_in,
         check_out,
-        guest_name,
-        guest_contact,
+        guest_name: String(guest_name).trim(),
+        guest_contact: String(guest_contact).trim(),
         price_per_night: room.price_per_night,
         total_price: totalPrice,
         status: 'pending_payment',
@@ -484,17 +501,18 @@ const HOSPITALITY_TOOL_DEFINITIONS = [
   },
   {
     name: 'create_booking',
-    description: 'Створити бронювання ОДНОГО номера для гостя після того, як він підтвердив вибір і надав контактні дані. Для кількох номерів виклич інструмент окремо для кожного, але не більше, ніж available_count цього типу. Якщо номерів цього типу на ці дати вже немає, інструмент поверне ok: false — тоді нічого не обіцяй, а запропонуй інший тип номера або дати.',
+    description: 'Створити бронювання ОДНОГО номера для гостя після того, як він підтвердив вибір і надав контактні дані. Для кількох номерів виклич інструмент окремо для кожного, але не більше, ніж available_count цього типу. Сервер сам перевіряє всі дані (дати, кількість гостей і місткість, ім\'я, телефон/email, наявність). Якщо щось не так, інструмент поверне ok: false з поясненням — тоді бронь НЕ створена: перекажи гостю, що виправити, і нічого не обіцяй.',
     input_schema: {
       type: 'object',
       properties: {
-        room_type: { type: 'string' },
-        check_in: { type: 'string' },
-        check_out: { type: 'string' },
-        guest_name: { type: 'string' },
+        room_type: { type: 'string', description: 'Назва типу номера так, як її повернув check_availability' },
+        check_in: { type: 'string', description: 'Дата заїзду, YYYY-MM-DD' },
+        check_out: { type: 'string', description: 'Дата виїзду, YYYY-MM-DD' },
+        guests: { type: 'integer', description: 'Скільки гостей житиме саме в ЦЬОМУ номері' },
+        guest_name: { type: 'string', description: 'Ім\'я гостя, на яке оформлюється бронь' },
         guest_contact: { type: 'string', description: 'Телефон або email гостя' },
       },
-      required: ['room_type', 'check_in', 'check_out', 'guest_name', 'guest_contact'],
+      required: ['room_type', 'check_in', 'check_out', 'guests', 'guest_name', 'guest_contact'],
     },
   },
   ESCALATE_TOOL_DEFINITION,
