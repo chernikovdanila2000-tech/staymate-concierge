@@ -5,6 +5,9 @@
 -- Зручності номера (Wi-Fi, балкон, ванна тощо) — вільний список рядків,
 -- а не фіксований enum, бо в різних готелів дуже різний набір послуг.
 alter table rooms add column if not exists amenities jsonb not null default '[]'::jsonb;
+-- Функція нижче пише quantity; ця колонка з'являється в phase1-2-migrations.sql,
+-- тож гарантуємо її й тут, щоб міграція не залежала від порядку запуску.
+alter table rooms add column if not exists quantity integer not null default 1;
 
 -- Атомарне збереження результату масового завантаження (Блок 2): кабінет
 -- показує гостю editable preview і викликає ЦЮ функцію одним запитом з усім
@@ -60,3 +63,11 @@ begin
   return query select * from rooms where property_id = p_property_id order by price_per_night asc;
 end;
 $$;
+
+-- Явний дозвіл власникам (роль authenticated) викликати функцію з кабінету.
+grant execute on function commit_room_bulk_upload(text, jsonb) to authenticated;
+
+-- Supabase (PostgREST) бачить нові функції лише після оновлення свого кешу
+-- схеми — без цього кабінет отримує "Could not find the function ... in the
+-- schema cache", навіть коли функцію вже створено.
+notify pgrst, 'reload schema';
