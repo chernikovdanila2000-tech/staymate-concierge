@@ -11,6 +11,13 @@
 const { createClient } = require('@supabase/supabase-js');
 const crypto = require('crypto');
 const { createInvoice: createNowPaymentsInvoice } = require('./nowpayments');
+const {
+  BLOCKING_BOOKING_STATUSES,
+  freeRoomsOfType,
+  guestsPerRoom,
+  summarizeAvailability,
+  totalRooms,
+} = require('./availability');
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -206,14 +213,15 @@ async function createCryptoSubscriptionInvoice({ orderId, plan, propertyName }) 
  * не потребує per-tenant версії схеми, тільки реалізація (виконання) різниться.
  */
 function createTools(propertyId, channel, chatId, businessType = 'hospitality') {
-  async function checkAvailability({ check_in, check_out, guests } = {}) {
+  async function checkAvailability({ check_in, check_out, guests, rooms } = {}) {
     let query = supabase
       .from('rooms')
       .select('room_type, price_per_night, capacity, description, quantity')
       .eq('property_id', propertyId)
       .order('price_per_night', { ascending: true });
 
-    if (guests) query = query.gte('capacity', guests);
+    const minCapacity = guestsPerRoom(guests, rooms);
+    if (minCapacity) query = query.gte('capacity', minCapacity);
 
     const { data: roomTypes, error } = await query;
 
@@ -233,6 +241,7 @@ function createTools(propertyId, channel, chatId, businessType = 'hospitality') 
           price_per_night: r.price_per_night,
           capacity: r.capacity,
           description: r.description,
+          total_rooms: totalRooms(r),
         })),
         note: roomTypes.length
           ? 'Каталог показано без перевірки дат — щоб перевірити фактичну наявність і забронювати, потрібні дати заїзду й виїзду.'
@@ -247,7 +256,7 @@ function createTools(propertyId, channel, chatId, businessType = 'hospitality') 
       .from('bookings')
       .select('room_type')
       .eq('property_id', propertyId)
-      .in('status', ['pending_payment', 'paid'])
+      .in('status', BLOCKING_BOOKING_STATUSES)
       .lt('check_in', check_out)
       .gt('check_out', check_in);
 
@@ -256,32 +265,22 @@ function createTools(propertyId, channel, chatId, businessType = 'hospitality') 
       return { check_in, check_out, available_rooms: [], note: 'Технічна помилка при перевірці зайнятості. Спробуйте ще раз трохи пізніше.' };
     }
 
-    const bookedCounts = {};
-    for (const b of overlapping) {
-      bookedCounts[b.room_type] = (bookedCounts[b.room_type] || 0) + 1;
-    }
-
-    const available = roomTypes
-      .filter(r => (bookedCounts[r.room_type] || 0) < (r.quantity ?? 1))
-      .map(r => ({
-        room_type: r.room_type,
-        price_per_night: r.price_per_night,
-        capacity: r.capacity,
-        description: r.description,
-      }));
+    const available = summarizeAvailability(roomTypes, overlapping);
 
     return {
       check_in,
       check_out,
       available_rooms: available,
-      note: available.length ? null : 'На ці дати вільних номерів немає — запропонуйте гостю інші дати.',
+      note: available.length
+        ? 'available_count — скільки номерів цього типу вільно на ці дати. Не обіцяй більше номерів одного типу, ніж available_count.'
+        : 'На ці дати вільних номерів немає — запропонуйте гостю інші дати.',
     };
   }
 
   async function createBooking({ room_type, check_in, check_out, guest_name, guest_contact }) {
     const { data: room, error: roomError } = await supabase
       .from('rooms')
-      .select('room_type, price_per_night')
+      .select('room_type, price_per_night, quantity')
       .eq('property_id', propertyId)
       .eq('room_type', room_type)
       .maybeSingle();
@@ -292,6 +291,29 @@ function createTools(propertyId, channel, chatId, businessType = 'hospitality') 
     }
     if (!room) {
       return { ok: false, error: `Тип номера "${room_type}" не знайдено серед доступних варіантів.` };
+    }
+
+    // Never trust the conversation alone: re-count rooms already held for
+    // these dates, so a booking can't exceed how many rooms of this type exist.
+    const { data: overlapping, error: overlapError } = await supabase
+      .from('bookings')
+      .select('room_type')
+      .eq('property_id', propertyId)
+      .eq('room_type', room_type)
+      .in('status', BLOCKING_BOOKING_STATUSES)
+      .lt('check_in', check_out)
+      .gt('check_out', check_in);
+
+    if (overlapError) {
+      console.error('[createBooking] Supabase error (availability):', overlapError);
+      return { ok: false, error: 'Технічна помилка при перевірці наявності. Спробуйте ще раз трохи пізніше.' };
+    }
+    if (freeRoomsOfType(room, overlapping) <= 0) {
+      return {
+        ok: false,
+        available_count: 0,
+        error: `На ці дати вільних номерів типу "${room_type}" вже немає (усього таких номерів: ${totalRooms(room)}). Запропонуй гостю інший тип номера або інші дати.`,
+      };
     }
 
     const bookingId = 'BK' + Math.random().toString(36).slice(2, 8).toUpperCase();
@@ -448,20 +470,21 @@ const ESCALATE_TOOL_DEFINITION = {
 const HOSPITALITY_TOOL_DEFINITIONS = [
   {
     name: 'check_availability',
-    description: 'Показати номери готелю з цінами. Можна викликати БЕЗ дат, якщо гість просто питає "які у вас є номери" — тоді повертається каталог без перевірки зайнятості. Якщо вказано дати заїзду й виїзду — додатково перевіряється реальна зайнятість на цей період.',
+    description: 'Показати номери готелю з цінами. Можна викликати БЕЗ дат, якщо гість просто питає "які у вас є номери" — тоді повертається каталог без перевірки зайнятості (total_rooms — скільки всього номерів цього типу в готелі). Якщо вказано дати заїзду й виїзду — перевіряється реальна зайнятість, і для кожного типу повертається available_count: скільки номерів цього типу вільно саме на ці дати.',
     input_schema: {
       type: 'object',
       properties: {
         check_in: { type: 'string', description: 'Дата заїзду у форматі YYYY-MM-DD (необов\'язково для простого каталогу)' },
         check_out: { type: 'string', description: 'Дата виїзду у форматі YYYY-MM-DD (необов\'язково для простого каталогу)' },
-        guests: { type: 'integer', description: 'Кількість гостей (необов\'язково)' },
+        guests: { type: 'integer', description: 'Загальна кількість гостей (необов\'язково)' },
+        rooms: { type: 'integer', description: 'Скільки номерів хоче гість (необов\'язково, за замовчуванням 1). Гості розподіляються між номерами: 4 гостя в 2 номерах — шукаються номери на 2 особи.' },
       },
       required: [],
     },
   },
   {
     name: 'create_booking',
-    description: 'Створити бронювання для гостя після того, як він підтвердив вибір номера та надав контактні дані.',
+    description: 'Створити бронювання ОДНОГО номера для гостя після того, як він підтвердив вибір і надав контактні дані. Для кількох номерів виклич інструмент окремо для кожного, але не більше, ніж available_count цього типу. Якщо номерів цього типу на ці дати вже немає, інструмент поверне ok: false — тоді нічого не обіцяй, а запропонуй інший тип номера або дати.',
     input_schema: {
       type: 'object',
       properties: {
