@@ -31,8 +31,17 @@ function normalizeAlternation(messages) {
 // widget and cabinet can tell an owner's reply from the AI's own. Strip
 // everything else right before a message list is sent to the API; the
 // stored conversation history keeps those extra fields untouched.
+function isThinkingOnlyAssistant(msg) {
+  return msg && msg.role === 'assistant' && Array.isArray(msg.content) &&
+    msg.content.length > 0 && msg.content.every(block => block &&
+      (block.type === 'thinking' || block.type === 'redacted_thinking'));
+}
+
 function toApiMessages(messages) {
-  return normalizeAlternation(messages).map(m => ({ role: m.role, content: m.content }));
+  // Drop malformed historical turns where Claude ran out of thinking tokens
+  // without producing a text response or a tool call.
+  const valid = messages.filter(msg => !isThinkingOnlyAssistant(msg));
+  return normalizeAlternation(valid).map(m => ({ role: m.role, content: m.content }));
 }
 
 module.exports = { normalizeAlternation, toApiMessages };

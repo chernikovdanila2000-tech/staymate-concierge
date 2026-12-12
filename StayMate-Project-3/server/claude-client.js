@@ -13,9 +13,12 @@ const { toApiMessages } = require('./message-alternation');
 
 const ANTHROPIC_API_URL = 'https://api.anthropic.com/v1/messages';
 const MODEL = 'claude-sonnet-5';
-const MAX_TOOL_ROUNDS = 5; // запобіжник від нескінченного циклу викликів інструментів
+const MAX_TOOL_ROUNDS = 5;
+const INITIAL_MAX_TOKENS = 4096;
+const RETRY_MAX_TOKENS = 8192;
+const EMPTY_REPLY_FALLBACK = 'Вибачте, зараз не можу підготувати відповідь. Спробуйте, будь ласка, ще раз або зверніться до адміністратора.'; // запобіжник від нескінченного циклу викликів інструментів
 
-async function callClaude(messages, { propertyName, businessType, hotelInfo, businessInfo }) {
+async function callClaude(messages, { propertyName, businessType, hotelInfo, businessInfo }, maxTokens = INITIAL_MAX_TOKENS) {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) {
     throw new Error('ANTHROPIC_API_KEY не встановлено в змінних середовища.');
@@ -30,7 +33,7 @@ async function callClaude(messages, { propertyName, businessType, hotelInfo, bus
     },
     body: JSON.stringify({
       model: MODEL,
-      max_tokens: 1024,
+      max_tokens: maxTokens,
       system: buildSystemPrompt({ propertyName, businessType, hotelInfo, businessInfo }),
       tools: getToolDefinitions(businessType),
       messages,
@@ -71,10 +74,31 @@ async function runConciergeTurn(conversationHistory, property) {
   let messages = [...conversationHistory];
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
-    const data = await callClaude(toApiMessages(messages), { propertyName, businessType, hotelInfo, businessInfo });
+    const apiMessages = toApiMessages(messages);
+    let data = await callClaude(apiMessages, { propertyName, businessType, hotelInfo, businessInfo });
 
-    const toolUseBlocks = data.content.filter(b => b.type === 'tool_use');
-    const textBlocks = data.content.filter(b => b.type === 'text');
+    let blocks = Array.isArray(data.content) ? data.content : [];
+    let toolUseBlocks = blocks.filter(b => b && b.type === 'tool_use');
+    let textBlocks = blocks.filter(b => b && b.type === 'text' && typeof b.text === 'string' && b.text.trim());
+
+    // Claude Sonnet 5 uses adaptive thinking by default. A low max_tokens
+    // limit can be exhausted by thinking before any reply text is emitted.
+    // Retry once with a larger budget, without saving the incomplete turn.
+    if (toolUseBlocks.length === 0 && textBlocks.length === 0 && data.stop_reason === 'max_tokens') {
+      console.warn('[concierge] Claude exhausted output tokens before producing guest-visible content; retrying.');
+      data = await callClaude(apiMessages, { propertyName, businessType, hotelInfo, businessInfo }, RETRY_MAX_TOKENS);
+      blocks = Array.isArray(data.content) ? data.content : [];
+      toolUseBlocks = blocks.filter(b => b && b.type === 'tool_use');
+      textBlocks = blocks.filter(b => b && b.type === 'text' && typeof b.text === 'string' && b.text.trim());
+    }
+
+    // Never silently send an empty Instagram/Messenger/WhatsApp reply or save
+    // an assistant message containing only hidden thinking blocks.
+    if (toolUseBlocks.length === 0 && textBlocks.length === 0) {
+      console.error('[concierge] Claude returned no usable text/tool call:', { stopReason: data.stop_reason || null });
+      messages.push({ role: 'assistant', content: EMPTY_REPLY_FALLBACK });
+      return { replyText: EMPTY_REPLY_FALLBACK, updatedHistory: messages };
+    }
 
     if (toolUseBlocks.length === 0) {
       const replyText = textBlocks.map(b => b.text).join('\n');
