@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>StayAI — тест Monobank</title><style>body{font:16px system-ui,sans-serif;max-width:520px;margin:56px auto;padding:20px;background:#111;color:#eee}button,a{font:inherit}button{background:#8cdbb4;border:0;padding:13px 20px;border-radius:8px;color:#111;cursor:pointer}button:disabled{opacity:.5}a{color:#9cddbd}#status{line-height:1.5;overflow-wrap:anywhere}</style></head><body><h1>Тест оплати StayAI</h1><p>Технічна перевірка Monobank: 1 грн. Не активує тариф і не створює бронювання.</p><p>Доступ лише власнику тестового готелю з правами адміністратора.</p><button id="create" disabled>Створити тестовий рахунок на 1 грн</button><p id="status" role="status" aria-live="polite">Перевіряємо вхід…</p><p><a href="/cabinet/">Особистий кабінет</a></p><script type="module">
+import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.0/+esm';
+const client=createClient('https://nyknlyufbwjodbpyehtv.supabase.co','sb_publishable_JVLVW1ckRPOy2sLgYraMng_KPDMANV3');
+const button=document.getElementById('create'), status=document.getElementById('status');
+try {
+ const {data,error}=await client.auth.getUser();
+ if(error||!data.user) throw new Error('Увійдіть у кабінет StayAI та поверніться на цю сторінку.');
+ status.textContent='Натисніть кнопку, щоб створити рахунок. Гроші не списуються автоматично.';
+ button.disabled=false;
+} catch(e){status.textContent=e.message;}
+button.addEventListener('click',async()=>{
+ button.disabled=true;status.textContent='Створюємо рахунок…';
+ try{
+  const {data,error}=await client.functions.invoke('mono-subscriptions',{body:{propertyId:'test-hotel-x8ok',qaTest:true}});
+  if(error){let message=error.message;try{const body=await error.context.json();if(typeof body.error==='string')message=body.error;}catch{}throw new Error(message);}
+  if(data?.isTest!==true||data.priceUah!==1)throw new Error('Неочікувана сума або тип рахунку.');
+  const url=new URL(data.invoiceUrl);
+  if(url.protocol!=='https:'||url.hostname!=='pay.mbnk.biz'||url.username||url.password)throw new Error('Невірна платіжна адреса.');
+  const link=document.createElement('a');link.href=url.href;link.textContent='Перейти до оплати 1 грн у Monobank';status.replaceChildren(link);
+ }catch(e){status.textContent='Не вдалося створити рахунок: '+e.message+' Перевірте стан перед повторною спробою.';}
+});
+</script></body></html>
