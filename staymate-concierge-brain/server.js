@@ -3383,7 +3383,6 @@ const server =
         req.method === 'POST' &&
         req.url === '/api/create-subscription-invoice-crypto'
       ) {
-        return sendJson(res, 410, { error: 'Only Monobank is supported for new payments.' }, { 'Access-Control-Allow-Origin': '*' });
         const corsHeaders = { 'Access-Control-Allow-Origin': '*' };
 
         readBody(req).then(async body => {
