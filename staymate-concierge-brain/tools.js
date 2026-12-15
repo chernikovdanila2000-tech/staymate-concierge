@@ -44,63 +44,8 @@ function wfpSignature(fields) {
   return crypto.createHmac('md5', WFP_MERCHANT_SECRET).update(str).digest('hex');
 }
 
-async function createWayForPayInvoice({ orderReference, productName, price, serviceUrl, currency = 'UAH', regular }) {
-  const orderDate = Math.floor(Date.now() / 1000);
-  const signature = wfpSignature([
-    WFP_MERCHANT_ACCOUNT,
-    WFP_DOMAIN,
-    orderReference,
-    orderDate,
-    price,
-    currency,
-    productName,
-    1,
-    price,
-  ]);
-
-  const body = {
-    transactionType: 'CREATE_INVOICE',
-    merchantAccount: WFP_MERCHANT_ACCOUNT,
-    merchantAuthType: 'SimpleSignature',
-    merchantDomainName: WFP_DOMAIN,
-    merchantSignature: signature,
-    apiVersion: 1,
-    language: 'UA',
-    serviceUrl: serviceUrl || `${API_BASE_URL}/webhook/wayforpay`,
-    returnUrl: process.env.CABINET_URL || 'https://stayai.online/cabinet/',
-    orderReference,
-    orderDate,
-    amount: price,
-    currency,
-    orderTimeout: 86400, // рахунок дійсний 24 години
-    productName: [productName],
-    productPrice: [price],
-    productCount: [1],
-  };
-
-  // Автопродовження (пробний період із картою → автосписання після його
-  // закінчення). ВАЖЛИВО: ці поля (regularMode/regularCount/dateBegin)
-  // зібрані з публічних джерел WayForPay, але НЕ перевірені напряму проти
-  // їхньої документації в цьому середовищі (мережевий доступ до
-  // wiki.wayforpay.com заблоковано) — перед реальними списаннями це
-  // обов'язково перевірити в пісочниці WayForPay разом з їхньою підтримкою.
-  if (regular) {
-    body.regularMode = regular.mode || 'monthly';
-    body.regularCount = regular.count || 120; // "необмежено" на практиці
-    body.dateBegin = regular.dateBegin; // unix timestamp першого фактичного списання
-  }
-
-  const response = await fetch(WFP_API_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  const data = await response.json();
-
-  if (data.reasonCode !== 1100 || !data.invoiceUrl) {
-    throw new Error(`WayForPay: ${data.reason || 'невідома помилка'} (code ${data.reasonCode})`);
-  }
-  return { invoiceUrl: data.invoiceUrl, orderReference: data.orderReference || orderReference };
+async function createWayForPayInvoice() {
+  throw new Error('WayForPay invoice creation retired; use Monobank.');
 }
 
 // Скасування регулярного платежу на стороні WayForPay — best-effort.
@@ -366,16 +311,7 @@ function createTools(propertyId, channel, chatId, businessType = 'hospitality') 
       ].filter(Boolean).join(' або ');
       paymentInstructions = `Оплата переказом${recipient}: ${details}. Сума: ${totalPrice} грн. У коментарі до переказу обов'язково вкажіть код ${paymentReference} — без нього платіж не підтвердиться автоматично.`;
     } else {
-      try {
-        ({ invoiceUrl: paymentLink } = await createWayForPayInvoice({
-          orderReference: bookingId,
-          productName: `${room.room_type} — ${nights} ${nights === 1 ? 'ніч' : 'ночі'} (${check_in} — ${check_out})`,
-          price: totalPrice,
-        }));
-      } catch (wfpError) {
-        console.error('[createBooking] WayForPay error:', wfpError.message);
-        return { ok: false, error: 'Технічна помилка при створенні посилання на оплату.' };
-      }
+      return { ok: false, error: 'Оплата для цього готелю ще не налаштована. Зверніться до адміністратора.' };
     }
 
     const { data: booking, error: insertError } = await supabase

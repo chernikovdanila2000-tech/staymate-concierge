@@ -30,30 +30,7 @@
       return;
     }
 
-    window.sb.auth.getSession().then(function (res) {
-      var session = res && res.data && res.data.session;
-      if (!session) { toCabinet(); return; }
-
-      window.sb.from('properties').select('property_id').eq('owner_id', session.user.id).maybeSingle().then(function (r) {
-        var property = r && r.data;
-        if (!property) { toCabinet(); return; }
-
-        fetch(API_BASE_URL + '/api/create-subscription-invoice', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ propertyId: property.property_id, plan: plan }),
-        })
-          .then(function (res) { return res.json(); })
-          .then(function (data) {
-            if (data && data.invoiceUrl) {
-              window.location.replace(data.invoiceUrl);
-            } else {
-              toCabinet(); // рахунок не створився — довиберемо тариф і побачимо причину в кабінеті
-            }
-          })
-          .catch(toCabinet);
-      }).catch(toCabinet);
-    }).catch(toCabinet);
+    toCabinet();
   })();
 </script>
 <style>

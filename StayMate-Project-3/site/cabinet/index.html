@@ -421,11 +421,11 @@ footer{border-top:1px solid var(--line); padding:32px 0;}
       </div>
       <div class="actions">
         <button class="btn-primary" id="gatePayBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="3" y="6" width="18" height="12" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M3 10h18" stroke="currentColor" stroke-width="1.8"/></svg><span class="btn-label" data-i18n="gate.payBtn">Карткою</span></button>
-        <button class="btn-secondary" id="gatePayCryptoBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.5v9M9.3 9.8h4a1.9 1.9 0 0 1 0 3.8h-2.6a1.9 1.9 0 0 0 0 3.8h4.3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="btn-label" data-i18n="gate.payCryptoBtn">Криптою</span></button>
+        <button class="btn-secondary" id="gatePayCryptoBtn" hidden style="display:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.5v9M9.3 9.8h4a1.9 1.9 0 0 1 0 3.8h-2.6a1.9 1.9 0 0 0 0 3.8h4.3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="btn-label" data-i18n="gate.payCryptoBtn">Криптою</span></button>
         <span class="msg" id="gateMsg"></span>
       </div>
-      <p class="hint" id="gateDisclosure" style="margin:16px 0 0;">Оплата — через WayForPay. Після підтвердження оплати доступ до кабінету відновиться автоматично (зазвичай протягом хвилини).</p>
-      <p class="hint" id="gateCryptoHint" data-i18n="pay.cryptoFeeHint" style="margin:6px 0 0;">До суми в криптовалюті додається комісія 1% — вона покриває мережевий переказ.</p>
+      <p class="hint" id="gateDisclosure" style="margin:16px 0 0;">Оплата карткою — через Monobank. Після підтвердження оплати доступ до кабінету відновиться.</p>
+      <p class="hint" id="gateCryptoHint" hidden data-i18n="pay.cryptoFeeHint" style="margin:6px 0 0;">До суми в криптовалюті додається комісія 1% — вона покриває мережевий переказ.</p>
     </div>
     <div class="actions">
       <button class="btn-secondary hidden" id="gateUseTrialBtn" data-i18n="gate.useTrialBtn">Скористатися пробним періодом замість цього</button>
@@ -463,10 +463,10 @@ footer{border-top:1px solid var(--line); padding:32px 0;}
         </div>
         <div class="actions">
           <button class="btn-primary" id="subPayBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="3" y="6" width="18" height="12" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M3 10h18" stroke="currentColor" stroke-width="1.8"/></svg><span class="btn-label" data-i18n="sub.payBtn">Карткою</span></button>
-          <button class="btn-secondary" id="subPayCryptoBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.5v9M9.3 9.8h4a1.9 1.9 0 0 1 0 3.8h-2.6a1.9 1.9 0 0 0 0 3.8h4.3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="btn-label" data-i18n="sub.payCryptoBtn">Криптою</span></button>
+          <button class="btn-secondary" id="subPayCryptoBtn" hidden style="display:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.5v9M9.3 9.8h4a1.9 1.9 0 0 1 0 3.8h-2.6a1.9 1.9 0 0 0 0 3.8h4.3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="btn-label" data-i18n="sub.payCryptoBtn">Криптою</span></button>
           <span class="msg" id="subMsg"></span>
         </div>
-        <p class="hint" data-i18n="pay.cryptoFeeHint" style="margin:10px 0 0;">До суми в криптовалюті додається комісія 1% — вона покриває мережевий переказ.</p>
+        <p class="hint" data-i18n="pay.cryptoFeeHint" hidden style="display:none">До суми в криптовалюті додається комісія 1% — вона покриває мережевий переказ.</p>
       </div>
     </div>
 
@@ -937,7 +937,7 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
       "gate.chooseTariff":"Оберіть тариф",
       "gate.planRowHint":"Один тариф — на один об'єкт (готель/апартаменти). Оплата — в гривнях.",
       "gate.payBtn":"Карткою","gate.payCryptoBtn":"Криптою",
-      "gate.disclosure.default":"Оплата — через WayForPay. Після підтвердження оплати доступ до кабінету відновиться автоматично (зазвичай протягом хвилини).",
+      "gate.disclosure.default":"Оплата карткою — через Monobank. Після підтвердження оплати доступ до кабінету відновиться.",
       "pay.cryptoFeeHint":"До суми в криптовалюті додається комісія 1% — вона покриває мережевий переказ.",
       "gate.useTrialBtn":"Скористатися пробним періодом замість цього","gate.signOutBtn":"Вийти з акаунту",
       "gate.trialCard.title":"Підключіть картку — і почніть безкоштовно",
@@ -1093,7 +1093,7 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
       "ch.payout.name":"Реквізити для оплати","ch.payout.hint":"Ці дані бот надсилає гостю, коли той готовий оплатити бронювання — гроші йдуть напряму на ваш рахунок, без посередників.","ch.payout.cardLabel":"Номер картки","ch.payout.ibanLabel":"IBAN (необов'язково)","ch.payout.recipientLabel":"Ім'я отримувача",
       "bk.title":"Броні","bk.hint":"Бронювання, створені ШІ-адміністратором. Якщо гість платить переказом на картку/IBAN і у вас не підключено Monobank — підтвердьте оплату вручну, щойно побачите надходження у своєму банку.","bk.empty":"Броней поки немає.",
       "bk.status.pending_payment":"Очікує оплати","bk.status.paid":"Оплачено","bk.status.cancelled":"Скасовано",
-      "bk.method.transfer":"Переказ на картку/IBAN","bk.method.wayforpay":"WayForPay","bk.markPaid":"Позначити оплаченим","bk.currency":"грн",
+      "bk.method.transfer":"Переказ на картку/IBAN","bk.method.wayforpay":"Legacy payment","bk.markPaid":"Позначити оплаченим","bk.currency":"грн",
       "ch.messenger.tokenLabel":"Page Access Token",
     },
     en: {
@@ -1151,7 +1151,7 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
       "gate.chooseTariff":"Choose a plan",
       "gate.planRowHint":"One plan per property (hotel/apartments). Payment is in Ukrainian hryvnia (UAH).",
       "gate.payBtn":"By card","gate.payCryptoBtn":"By crypto",
-      "gate.disclosure.default":"Payment is handled by WayForPay. Once payment is confirmed, access to the cabinet is restored automatically (usually within a minute).",
+      "gate.disclosure.default":"Card payments use Monobank. Access resumes after payment is confirmed.",
       "pay.cryptoFeeHint":"A 1% fee is added to the crypto amount — it covers the network transfer.",
       "gate.useTrialBtn":"Use the trial period instead","gate.signOutBtn":"Log out",
       "gate.trialCard.title":"Link a card — and start for free",
@@ -1307,7 +1307,7 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
       "ch.payout.name":"Payout details","ch.payout.hint":"This is what the bot sends the guest when they're ready to pay for a booking — the money goes straight to your account, no middleman.","ch.payout.cardLabel":"Card number","ch.payout.ibanLabel":"IBAN (optional)","ch.payout.recipientLabel":"Recipient name",
       "bk.title":"Bookings","bk.hint":"Bookings created by the AI agent. If a guest pays by card/IBAN transfer and you haven't connected Monobank, confirm payment manually once you see it land in your bank.","bk.empty":"No bookings yet.",
       "bk.status.pending_payment":"Awaiting payment","bk.status.paid":"Paid","bk.status.cancelled":"Cancelled",
-      "bk.method.transfer":"Card/IBAN transfer","bk.method.wayforpay":"WayForPay","bk.markPaid":"Mark as paid","bk.currency":"UAH",
+      "bk.method.transfer":"Card/IBAN transfer","bk.method.wayforpay":"Legacy payment","bk.markPaid":"Mark as paid","bk.currency":"UAH",
       "ch.messenger.tokenLabel":"Page Access Token",
     },
   };
@@ -1949,19 +1949,9 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
     currentProperty = property;
     try { sessionStorage.removeItem(ONBOARDING_SESSION_KEY); } catch (e) {}
 
-    try {
-      const res = await fetch(`${API_BASE_URL}/api/create-subscription-invoice`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ propertyId, plan: 'custom', customPriceUah: profile.proposedPriceUah }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Не вдалося створити рахунок.');
-      window.location.href = data.invoiceUrl;
-    } catch (e) {
-      msg.className = 'msg error';
-      msg.textContent = e.message;
-    }
+    onboardScreen.classList.add('hidden');
+    showGate('choose_plan');
+    document.getElementById('gateMsg').textContent = getLang() === 'en' ? 'Custom-price Monobank payments are not available yet.' : 'Оплата індивідуального тарифу через Monobank поки недоступна.';
   });
 
   // ---- Гейтинг доступу за статусом підписки (Фаза 2.3) ----
@@ -1988,20 +1978,21 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
     const cryptoHint = document.getElementById('gateCryptoHint');
     const disclosure = document.getElementById('gateDisclosure');
     const planRow = document.getElementById('gatePlanRow');
+    payBtn.disabled = false;
     // Акаунт, підключений через AI-онбординг (onboarding.js), має персональну
     // ціну замість одного з трьох фіксованих тарифів — показуємо саме її, а
     // не загальний вибір тарифу, інакше власник міг би випадково оплатити не
     // ту суму, яку йому щойно назвав AI.
     const customPriceUah = currentProperty && currentProperty.custom_price_uah;
     planRow.classList.toggle('hidden', Boolean(customPriceUah));
-    document.getElementById('gateUseTrialBtn').classList.toggle('hidden', reason !== 'choose_plan');
+    document.getElementById('gateUseTrialBtn').classList.toggle('hidden', !(['choose_plan','trial_card'].includes(reason) && computeAccess(currentProperty).allowed));
     // Crypto has no saved-card equivalent, so it can't do the "link now,
     // charge at trial end" flow — only offer it for an immediate payment.
     // Custom (AI-proposed) pricing isn't wired into the crypto invoice path
     // either, so hide it there too rather than offer a button that would
     // silently charge a fixed-tier price instead of the quoted one.
-    payCryptoBtn.classList.toggle('hidden', reason === 'trial_card' || Boolean(customPriceUah));
-    cryptoHint.classList.toggle('hidden', reason === 'trial_card' || Boolean(customPriceUah));
+    payCryptoBtn.classList.add('hidden');
+    cryptoHint.classList.add('hidden');
     if (customPriceUah) {
       payBtn.querySelector('.btn-label').textContent = t('gate.payBtn', lang);
       disclosure.textContent = t('gate.disclosure.default', lang);
@@ -2013,8 +2004,8 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
       document.getElementById('gateTitle').textContent = t('gate.trialCard.title', lang);
       document.getElementById('gateLede').textContent = t('gate.trialCard.lede', lang);
       payBtn.querySelector('.btn-label').textContent = t('gate.trialCard.payBtn', lang);
-      const trialEndDate = currentProperty && currentProperty.trial_ends_at ? formatDate(currentProperty.trial_ends_at) : t('gate.trialCard.inDays', lang);
-      disclosure.textContent = t('gate.trialCard.disclosure', lang, { date: trialEndDate });
+      disclosure.textContent = lang === 'en' ? 'Monobank card linking is not available yet. No charge will be made.' : 'Підключення картки через Monobank поки недоступне. Списання не відбудеться.';
+      payBtn.disabled = true;
     } else {
       payBtn.querySelector('.btn-label').textContent = t('gate.payBtn', lang);
       disclosure.textContent = t('gate.disclosure.default', lang);
@@ -2030,6 +2021,7 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
   }
 
   document.getElementById('gateUseTrialBtn').addEventListener('click', async () => {
+    if (!currentProperty || !computeAccess(currentProperty).allowed) return;
     gateScreen.classList.add('hidden');
     await showDashboard();
   });
@@ -2068,21 +2060,21 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
     msgEl.className = 'msg';
     msgEl.textContent = isTrial ? t('sub.creatingTrialLink', getLang()) : t('sub.creatingInvoice', getLang());
     try {
-      const endpoint = method === 'crypto'
-        ? '/api/create-subscription-invoice-crypto'
-        : isTrial ? '/api/create-trial-invoice' : '/api/create-subscription-invoice';
-      const res = await fetch(`${API_BASE_URL}${endpoint}`, {
+      if (method === 'crypto') throw new Error('Only Monobank is supported for new subscriptions.');
+      if (isTrial || customPriceUah || currentProperty?.custom_price_uah || !['start','pro','network'].includes(plan)) {
+        throw new Error(getLang() === 'en' ? 'Monobank card linking or custom-price payments are not available yet.' : 'Підключення картки або оплата індивідуального тарифу через Monobank поки недоступні.');
+      }
+      const res = await fetch('https://nyknlyufbwjodbpyehtv.supabase.co/functions/v1/mono-subscriptions', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          propertyId: currentProperty.property_id,
-          plan,
-          ...(customPriceUah ? { customPriceUah } : {}),
-        }),
+        headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
+        body: JSON.stringify({ propertyId: currentProperty.property_id, plan }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Не вдалося створити рахунок.');
-      window.location.href = data.invoiceUrl;
+      if (!res.ok) throw new Error(data.error || 'Payment invoice unavailable.');
+      if (data.isTest || Number(data.priceUah) !== ({start:4999,pro:9999,network:14999})[plan]) throw new Error('Unexpected payment amount.');
+      const url = new URL(data.invoiceUrl);
+      if (url.protocol !== 'https:' || url.hostname !== 'pay.mbnk.biz' || url.username || url.password) throw new Error('Invalid Monobank payment URL.');
+      window.location.href = url.href;
     } catch (e) {
       msgEl.className = 'msg error';
       msgEl.textContent = e.message;
