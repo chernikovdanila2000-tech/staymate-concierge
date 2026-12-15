@@ -16,7 +16,7 @@ button.addEventListener('click',async()=>{
   if(error){let message=error.message;try{const body=await error.context.json();if(typeof body.error==='string')message=body.error;}catch{}throw new Error(message);}
   if(data?.isTest!==true||data.priceUah!==1)throw new Error('Неочікувана сума або тип рахунку.');
   const url=new URL(data.invoiceUrl);
-  if(url.protocol!=='https:'||url.hostname!=='pay.mbnk.biz'||url.username||url.password)throw new Error('Невірна платіжна адреса.');
+  if(url.protocol!=='https:'||!['pay.mbnk.biz','pay.monobank.ua'].includes(url.hostname)||url.port||url.username||url.password)throw new Error('Невірна платіжна адреса.');
   const link=document.createElement('a');link.href=url.href;link.textContent='Перейти до оплати 1 грн у Monobank';status.replaceChildren(link);
  }catch(e){status.textContent='Не вдалося створити рахунок: '+e.message+' Перевірте стан перед повторною спробою.';}
 });

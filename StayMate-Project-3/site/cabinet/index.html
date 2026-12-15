@@ -2079,7 +2079,7 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
       if (!res.ok) throw new Error(data.error || 'Payment invoice unavailable.');
       if (data.isTest || Number(data.priceUah) !== ({start:4999,pro:9999,network:14999})[plan]) throw new Error('Unexpected payment amount.');
       const url = new URL(data.invoiceUrl);
-      if (url.protocol !== 'https:' || url.hostname !== 'pay.mbnk.biz' || url.username || url.password) throw new Error('Invalid Monobank payment URL.');
+      if (url.protocol !== 'https:' || !['pay.mbnk.biz','pay.monobank.ua'].includes(url.hostname) || url.port || url.username || url.password) throw new Error('Invalid Monobank payment URL.');
       window.location.href = url.href;
     } catch (e) {
       msgEl.className = 'msg error';
