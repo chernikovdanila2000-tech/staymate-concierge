@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>StayAI — кабінет готелю</title>
+<title>StayAI — особистий кабінет</title>
 <link rel="icon" href="../favicon.svg?v=2" type="image/svg+xml">
 <link rel="icon" href="../favicon-32.png?v=2" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png?v=2">
@@ -368,14 +368,18 @@ footer{border-top:1px solid var(--line); padding:32px 0;}
     </div>
   </div>
 
-  <!-- Створення готелю (перший вхід) -->
+  <!-- Створення бізнесу (перший вхід): власник описує бізнес своїми
+       словами, а ШІ підбирає тип кабінету й поля під нього
+       (POST /api/business-setup/suggest). -->
   <div class="hidden wrap-cab" id="onboardScreen">
-    <h1 class="page-title" data-i18n="onboard.title">Створіть профіль готелю</h1>
-    <p class="lede" data-i18n="onboard.lede">Це займе хвилину. Далі можна буде все змінити.</p>
+    <h1 class="page-title" data-i18n="onboard.title">Опишіть свій бізнес</h1>
+    <p class="lede" data-i18n="onboard.lede">ШІ сам підготує кабінет під ваш бізнес. Далі все можна змінити.</p>
     <div class="card">
-      <label for="obName" data-i18n="onboard.nameLabel">Назва готелю / апартаментів</label>
-      <input id="obName" type="text" placeholder="Наприклад, Panorama Apart-Hotel" data-i18n-ph="onboard.namePh">
-      <label for="obAddress" data-i18n="onboard.addressLabel">Адреса</label>
+      <label for="obName" data-i18n="onboard.nameLabel">Назва бізнесу</label>
+      <input id="obName" type="text" placeholder="Наприклад, СТО «Мотор»" data-i18n-ph="onboard.namePh">
+      <label for="obDescription" data-i18n="onboard.descLabel">Чим ви займаєтесь</label>
+      <textarea id="obDescription" rows="4" maxlength="1500" placeholder="Які послуги, для кого, скільки працівників. Наприклад: СТО на 3 пости, ремонт ходової та двигуна, 2 майстри." data-i18n-ph="onboard.descPh"></textarea>
+      <label for="obAddress" data-i18n="onboard.addressLabel">Адреса (необов'язково)</label>
       <input id="obAddress" type="text" placeholder="Місто, вулиця, номер будинку" data-i18n-ph="onboard.addressPh">
       <div class="actions" style="flex-wrap:wrap;">
         <button class="btn-primary" id="obSubmitTrial" data-i18n="onboard.trialBtn">Почати 3 дні безкоштовно</button>
@@ -560,7 +564,7 @@ footer{border-top:1px solid var(--line); padding:32px 0;}
          готельних акаунтів — на них спирається dashboard.spec.js. -->
     <div class="card hidden" id="businessFactsCard">
       <h2 data-i18n="bf.title">Інформація про бізнес</h2>
-      <p class="hint" data-i18n="bf.hint">ШІ-асистент відповідає клієнтам САМЕ на основі цих даних. Поля визначились під час розмови з AI — можете відредагувати значення або додати власні.</p>
+      <p class="hint" data-i18n="bf.hint">ШІ-асистент відповідає клієнтам САМЕ на основі цих даних. ШІ підібрав поля під ваш бізнес — заповніть їх, видаліть зайві або додайте власні.</p>
       <div id="bfFieldsList"></div>
       <div class="actions" style="margin-bottom:18px;">
         <button class="btn-secondary" id="bfAddField" data-i18n="bf.addFieldBtn">+ Додати поле</button>
@@ -629,7 +633,7 @@ footer{border-top:1px solid var(--line); padding:32px 0;}
     <div id="tabChannels" class="hidden">
     <div class="card">
       <h2 data-i18n="ch.title">Канали зв'язку</h2>
-      <p class="hint" data-i18n="ch.hint">Підключіть один або кілька каналів — ШІ-адміністратор відповідає однаково скрізь, використовуючи одні й ті самі дані про номери й ціни.</p>
+      <p class="hint" data-i18n="ch.hint">Підключіть один або кілька каналів — ШІ-адміністратор відповідає однаково скрізь, використовуючи одні й ті самі дані про ваш бізнес.</p>
 
       <div class="channel-card" data-channel="telegram">
         <div class="channel-head">
@@ -663,7 +667,7 @@ footer{border-top:1px solid var(--line); padding:32px 0;}
 
       <div class="channel-card" data-channel="website">
         <div class="channel-head">
-          <span class="channel-name" data-i18n="ch.website.name">Сайт готелю</span>
+          <span class="channel-name" data-i18n="ch.website.name">Ваш сайт</span>
           <span class="status-pill" id="pill-website" data-i18n="ch.website.status">Готово до використання</span>
         </div>
         <p class="hint" data-i18n-html="ch.website.hintHtml">Не потребує окремого підключення. Вставте цей код перед <code style="font-family:'IBM Plex Mono',monospace; background:var(--accent-soft); padding:2px 6px; border-radius:4px;">&lt;/body&gt;</code> на сайті вашого готелю — з'явиться кнопка чату з ШІ-адміністратором.</p>
@@ -724,7 +728,7 @@ footer{border-top:1px solid var(--line); padding:32px 0;}
           <span class="channel-name" data-i18n="ch.messenger.name">Facebook Messenger</span>
           <span class="status-pill off" id="pill-messenger">Не підключено</span>
         </div>
-        <p class="hint" id="hintMessenger" data-i18n="ch.messenger.hint">Вставте Page Access Token сторінки вашого готелю з Meta for Developers — ID сторінки визначиться автоматично.</p>
+        <p class="hint" id="hintMessenger" data-i18n="ch.messenger.hint">Вставте Page Access Token сторінки вашого бізнесу з Meta for Developers — ID сторінки визначиться автоматично.</p>
         <div class="actions">
           <button class="btn-primary" id="connectMetaPagesFb" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="16" rx="3" stroke="currentColor" stroke-width="1.8"/><path d="M7 9h10M7 13h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span data-i18n="ch.meta.oauthBtn">Підключити через Facebook</span></button>
           <span class="msg" id="msgMetaPagesFb"></span>
@@ -883,7 +887,7 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
   // про помилки/успіх — перекладається разом з рештою сайту.
   const CAB_I18N = {
     uk: {
-      "meta.title":"StayAI — кабінет готелю",
+      "meta.title":"StayAI — особистий кабінет",
       "nav.home":"Головна","nav.features":"Можливості","nav.how":"Як це працює","nav.pricing":"Тарифи",
       "nav.instructions":"Інструкція","nav.contacts":"Контакти","nav.cabinet":"Особистий кабінет",
       "theme.toggleLabel":"Змінити тему","burger.label":"Меню",
@@ -895,7 +899,7 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
       "plan.start":"Старт (4999₴/міс)","plan.pro":"Профі (9999₴/міс)","plan.network":"Мережа (14999₴/міс)",
 
       "auth.title.signin":"Вхід у кабінет","auth.title.signup":"Реєстрація",
-      "auth.hint":"Керуйте номерами та ШІ-ботом свого готелю.",
+      "auth.hint":"Керуйте ШІ-асистентом свого бізнесу.",
       "auth.emailLabel":"Email","auth.passwordLabel":"Пароль","auth.passwordPh":"Мінімум 6 символів",
       "auth.forgotPassword":"Забули пароль?",
       "auth.submit.signin":"Увійти","auth.submit.signup":"Зареєструватися",
@@ -917,11 +921,14 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
       "reset.err.tooShort":"Пароль має містити щонайменше 6 символів.",
       "reset.success":"Пароль оновлено. Заходимо в кабінет...",
 
-      "onboard.title":"Створіть профіль готелю","onboard.lede":"Це займе хвилину. Далі можна буде все змінити.",
-      "onboard.nameLabel":"Назва готелю / апартаментів","onboard.namePh":"Наприклад, Panorama Apart-Hotel",
-      "onboard.addressLabel":"Адреса","onboard.addressPh":"Місто, вулиця, номер будинку",
+      "onboard.title":"Опишіть свій бізнес","onboard.lede":"ШІ сам підготує кабінет під ваш бізнес. Далі все можна змінити.",
+      "onboard.nameLabel":"Назва бізнесу","onboard.namePh":"Наприклад, СТО «Мотор»",
+      "onboard.descLabel":"Чим ви займаєтесь","onboard.descPh":"Які послуги, для кого, скільки працівників. Наприклад: СТО на 3 пости, ремонт ходової та двигуна, 2 майстри.",
+      "onboard.addressLabel":"Адреса (необов'язково)","onboard.addressPh":"Місто, вулиця, номер будинку",
+      "onboard.err.descRequired":"Опишіть кількома словами, чим займається ваш бізнес.",
+      "onboard.preparing":"ШІ готує кабінет під ваш бізнес…",
       "onboard.trialBtn":"Почати 3 дні безкоштовно","onboard.payBtn":"Оплатити зараз",
-      "onboard.err.nameRequired":"Вкажіть назву готелю.",
+      "onboard.err.nameRequired":"Вкажіть назву бізнесу.",
 
       "onboardAi.title":"Майже готово","onboardAi.lede":"Ось що ми зафіксували з розмови з AI-консультантом.",
       "onboardAi.businessLabel":"Бізнес","onboardAi.priceLabel":"Персональна ціна",
@@ -930,12 +937,12 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
       "plan.custom":"Індивідуальний план",
 
       "bf.title":"Інформація про бізнес",
-      "bf.hint":"ШІ-асистент відповідає клієнтам САМЕ на основі цих даних. Поля визначились під час розмови з AI — можете відредагувати значення або додати власні.",
+      "bf.hint":"ШІ-асистент відповідає клієнтам САМЕ на основі цих даних. ШІ підібрав поля під ваш бізнес — заповніть їх, видаліть зайві або додайте власні.",
       "bf.addFieldBtn":"+ Додати поле","bf.fieldLabelPh":"Назва поля","bf.fieldValuePh":"Значення",
       "bf.removeFieldLabel":"Видалити поле",
 
       "gate.chooseTariff":"Оберіть тариф",
-      "gate.planRowHint":"Один тариф — на один об'єкт (готель/апартаменти). Оплата — в гривнях.",
+      "gate.planRowHint":"Один тариф — на один бізнес. Оплата — в гривнях.",
       "gate.payBtn":"Карткою","gate.payCryptoBtn":"Криптою",
       "gate.disclosure.default":"Оплата карткою — через Monobank. Після підтвердження оплати доступ до кабінету відновиться.",
       "pay.cryptoFeeHint":"До суми в криптовалюті додається комісія 1% — вона покриває мережевий переказ.",
@@ -1053,7 +1060,7 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
       "bulk.saving":"Зберігаємо...","bulk.saveFailed":"Не вдалося зберегти: {error}",
 
       "ch.title":"Канали зв'язку",
-      "ch.hint":"Підключіть один або кілька каналів — ШІ-адміністратор відповідає однаково скрізь, використовуючи одні й ті самі дані про номери й ціни.",
+      "ch.hint":"Підключіть один або кілька каналів — ШІ-адміністратор відповідає однаково скрізь, використовуючи одні й ті самі дані про ваш бізнес.",
       "ch.status.connected":"Підключено","ch.status.awaiting":"Очікує верифікації Meta","ch.status.error":"Помилка підключення","ch.status.disconnected":"Не підключено",
       "ch.secretPh":"•••••• (збережено — введіть новий, щоб змінити)",
       "ch.disconnectConfirm":"Відключити цей канал? Бот перестане відповідати в ньому, поки ви не підключите знову.",
@@ -1069,7 +1076,7 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
       "ch.viber.name":"Viber",
       "ch.viber.hintHtml":"Створіть публічний акаунт (бота) на <a href=\"https://partners.viber.com/\" target=\"_blank\" rel=\"noopener\" style=\"color:var(--accent-text); text-decoration:underline;\">partners.viber.com</a> і вставте токен API нижче. Заявку на комерційне схвалення подано — до відповіді Viber бот вже приймає повідомлення в тестовому режимі.",
       "ch.viber.tokenLabel":"Токен API (auth token)",
-      "ch.website.name":"Сайт готелю","ch.website.status":"Готово до використання",
+      "ch.website.name":"Ваш сайт","ch.website.status":"Готово до використання",
       "ch.website.hintHtml":"Не потребує окремого підключення. Вставте цей код перед <code style=\"font-family:'IBM Plex Mono',monospace; background:var(--accent-soft); padding:2px 6px; border-radius:4px;\">&lt;/body&gt;</code> на сайті вашого готелю — з'явиться кнопка чату з ШІ-адміністратором.",
       "ch.website.copyBtn":"Копіювати","ch.website.copied":"Скопійовано!","ch.website.copyManually":"Виділіть і скопіюйте вручну",
       "ch.whatsapp.name":"WhatsApp",
@@ -1087,9 +1094,9 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
       "ch.instagram.hint":"Директ Instagram підключається через той самий Meta-додаток, що й WhatsApp/Messenger. Вставте Instagram Business Account ID і Access Token.",
       "ch.instagram.idLabel":"Instagram Business Account ID","ch.instagram.tokenLabel":"Access Token",
       "ch.messenger.name":"Facebook Messenger",
-      "ch.messenger.hint":"Вставте Page Access Token сторінки вашого готелю з Meta for Developers — ID сторінки визначиться автоматично.",
-      "ch.messenger.hintConnected":"Підключено сторінку «{page}». Вставте Page Access Token сторінки вашого готелю з Meta for Developers — ID сторінки визначиться автоматично.",
-      "ch.monobank.name":"Monobank (автоперевірка оплати)","ch.monobank.hint":"Якщо рахунок готелю — у Monobank, вставте особистий токен API (безкоштовно, без заявок: отримати на api.monobank.ua), і StayAI автоматично підтверджуватиме оплату бронювань гостем напряму на ваш рахунок.","ch.monobank.tokenLabel":"Токен API Monobank",
+      "ch.messenger.hint":"Вставте Page Access Token сторінки вашого бізнесу з Meta for Developers — ID сторінки визначиться автоматично.",
+      "ch.messenger.hintConnected":"Підключено сторінку «{page}». Вставте Page Access Token сторінки вашого бізнесу з Meta for Developers — ID сторінки визначиться автоматично.",
+      "ch.monobank.name":"Monobank (автоперевірка оплати)","ch.monobank.hint":"Якщо рахунок вашого бізнесу — у Monobank, вставте особистий токен API (безкоштовно, без заявок: отримати на api.monobank.ua), і StayAI автоматично підтверджуватиме оплату від клієнтів напряму на ваш рахунок.","ch.monobank.tokenLabel":"Токен API Monobank",
       "ch.payout.name":"Реквізити для оплати","ch.payout.hint":"Ці дані бот надсилає гостю, коли той готовий оплатити бронювання — гроші йдуть напряму на ваш рахунок, без посередників.","ch.payout.cardLabel":"Номер картки","ch.payout.ibanLabel":"IBAN (необов'язково)","ch.payout.recipientLabel":"Ім'я отримувача",
       "bk.title":"Броні","bk.hint":"Бронювання, створені ШІ-адміністратором. Якщо гість платить переказом на картку/IBAN і у вас не підключено Monobank — підтвердьте оплату вручну, щойно побачите надходження у своєму банку.","bk.empty":"Броней поки немає.",
       "bk.status.pending_payment":"Очікує оплати","bk.status.paid":"Оплачено","bk.status.cancelled":"Скасовано",
@@ -1097,7 +1104,7 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
       "ch.messenger.tokenLabel":"Page Access Token",
     },
     en: {
-      "meta.title":"StayAI — hotel dashboard",
+      "meta.title":"StayAI — dashboard",
       "nav.home":"Home","nav.features":"Features","nav.how":"How it works","nav.pricing":"Pricing",
       "nav.instructions":"Setup guide","nav.contacts":"Contact","nav.cabinet":"Personal cabinet",
       "theme.toggleLabel":"Toggle theme","burger.label":"Menu",
@@ -1109,7 +1116,7 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
       "plan.start":"Start (4999₴/mo)","plan.pro":"Pro (9999₴/mo)","plan.network":"Network (14999₴/mo)",
 
       "auth.title.signin":"Log in to your cabinet","auth.title.signup":"Sign up",
-      "auth.hint":"Manage your hotel's rooms and AI bot.",
+      "auth.hint":"Manage your business's AI assistant.",
       "auth.emailLabel":"Email","auth.passwordLabel":"Password","auth.passwordPh":"At least 6 characters",
       "auth.forgotPassword":"Forgot password?",
       "auth.submit.signin":"Log in","auth.submit.signup":"Sign up",
@@ -1131,11 +1138,14 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
       "reset.err.tooShort":"The password must be at least 6 characters long.",
       "reset.success":"Password updated. Logging you in...",
 
-      "onboard.title":"Create your hotel profile","onboard.lede":"This will take a minute. You can change everything later.",
-      "onboard.nameLabel":"Hotel / apartment name","onboard.namePh":"e.g. Panorama Apart-Hotel",
-      "onboard.addressLabel":"Address","onboard.addressPh":"City, street, building number",
+      "onboard.title":"Describe your business","onboard.lede":"AI will set up the dashboard for your business. You can change everything later.",
+      "onboard.nameLabel":"Business name","onboard.namePh":"e.g. Motor Car Service",
+      "onboard.descLabel":"What does your business do","onboard.descPh":"Services, who your customers are, how many staff. E.g. car service with 3 bays, suspension and engine repair, 2 mechanics.",
+      "onboard.addressLabel":"Address (optional)","onboard.addressPh":"City, street, building number",
+      "onboard.err.descRequired":"Describe in a few words what your business does.",
+      "onboard.preparing":"AI is setting up the dashboard for your business…",
       "onboard.trialBtn":"Start a free 3-day trial","onboard.payBtn":"Pay now",
-      "onboard.err.nameRequired":"Enter your hotel's name.",
+      "onboard.err.nameRequired":"Enter your business name.",
 
       "onboardAi.title":"Almost there","onboardAi.lede":"Here's what we captured from your conversation with the AI consultant.",
       "onboardAi.businessLabel":"Business","onboardAi.priceLabel":"Your custom price",
@@ -1144,12 +1154,12 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
       "plan.custom":"Custom plan",
 
       "bf.title":"Business information",
-      "bf.hint":"The AI assistant answers customers based on exactly this data. The fields came from your conversation with the AI — edit the values or add your own.",
+      "bf.hint":"The AI assistant answers customers based on exactly this data. The AI picked these fields for your business — fill them in, remove any you do not need, or add your own.",
       "bf.addFieldBtn":"+ Add field","bf.fieldLabelPh":"Field name","bf.fieldValuePh":"Value",
       "bf.removeFieldLabel":"Remove field",
 
       "gate.chooseTariff":"Choose a plan",
-      "gate.planRowHint":"One plan per property (hotel/apartments). Payment is in Ukrainian hryvnia (UAH).",
+      "gate.planRowHint":"One plan per business. Payment is in Ukrainian hryvnia (UAH).",
       "gate.payBtn":"By card","gate.payCryptoBtn":"By crypto",
       "gate.disclosure.default":"Card payments use Monobank. Access resumes after payment is confirmed.",
       "pay.cryptoFeeHint":"A 1% fee is added to the crypto amount — it covers the network transfer.",
@@ -1267,7 +1277,7 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
       "bulk.saving":"Saving...","bulk.saveFailed":"Could not save: {error}",
 
       "ch.title":"Channels",
-      "ch.hint":"Connect one or more channels — the AI administrator answers the same way everywhere, using the same room and price data.",
+      "ch.hint":"Connect one or more channels — the AI administrator answers the same way everywhere, using the same information about your business.",
       "ch.status.connected":"Connected","ch.status.awaiting":"Awaiting Meta verification","ch.status.error":"Connection error","ch.status.disconnected":"Not connected",
       "ch.secretPh":"•••••• (saved — enter a new one to change it)",
       "ch.disconnectConfirm":"Disconnect this channel? The bot will stop replying there until you connect it again.",
@@ -1283,7 +1293,7 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
       "ch.viber.name":"Viber",
       "ch.viber.hintHtml":"Create a public account (bot) at <a href=\"https://partners.viber.com/\" target=\"_blank\" rel=\"noopener\" style=\"color:var(--accent-text); text-decoration:underline;\">partners.viber.com</a> and paste the API token below. A commercial approval request has been submitted — until Viber responds, the bot already accepts messages in test mode.",
       "ch.viber.tokenLabel":"API token (auth token)",
-      "ch.website.name":"Hotel website","ch.website.status":"Ready to use",
+      "ch.website.name":"Your website","ch.website.status":"Ready to use",
       "ch.website.hintHtml":"No separate connection needed. Paste this snippet before <code style=\"font-family:'IBM Plex Mono',monospace; background:var(--accent-soft); padding:2px 6px; border-radius:4px;\">&lt;/body&gt;</code> on your hotel's website — a chat button with the AI administrator will appear.",
       "ch.website.copyBtn":"Copy","ch.website.copied":"Copied!","ch.website.copyManually":"Select and copy manually",
       "ch.whatsapp.name":"WhatsApp",
@@ -1301,9 +1311,9 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
       "ch.instagram.hint":"Instagram Direct connects through the same Meta app as WhatsApp/Messenger. Paste the Instagram Business Account ID and Access Token.",
       "ch.instagram.idLabel":"Instagram Business Account ID","ch.instagram.tokenLabel":"Access Token",
       "ch.messenger.name":"Facebook Messenger",
-      "ch.messenger.hint":"Paste the Page Access Token of your hotel's page from Meta for Developers — the page ID will be detected automatically.",
-      "ch.messenger.hintConnected":"Connected to page «{page}». Paste the Page Access Token of your hotel's page from Meta for Developers — the page ID will be detected automatically.",
-      "ch.monobank.name":"Monobank (automatic payment check)","ch.monobank.hint":"If your property's account is with Monobank, paste a personal API token (free, no application needed — get one at api.monobank.ua) and StayAI will automatically confirm booking payments guests send directly to your account.","ch.monobank.tokenLabel":"Monobank API token",
+      "ch.messenger.hint":"Paste the Page Access Token of your business page from Meta for Developers — the page ID will be detected automatically.",
+      "ch.messenger.hintConnected":"Connected to page «{page}». Paste the Page Access Token of your business page from Meta for Developers — the page ID will be detected automatically.",
+      "ch.monobank.name":"Monobank (automatic payment check)","ch.monobank.hint":"If your business account is with Monobank, paste a personal API token (free, no application needed — get one at api.monobank.ua) and StayAI will automatically confirm payments customers send directly to your account.","ch.monobank.tokenLabel":"Monobank API token",
       "ch.payout.name":"Payout details","ch.payout.hint":"This is what the bot sends the guest when they're ready to pay for a booking — the money goes straight to your account, no middleman.","ch.payout.cardLabel":"Card number","ch.payout.ibanLabel":"IBAN (optional)","ch.payout.recipientLabel":"Recipient name",
       "bk.title":"Bookings","bk.hint":"Bookings created by the AI agent. If a guest pays by card/IBAN transfer and you haven't connected Monobank, confirm payment manually once you see it land in your bank.","bk.empty":"No bookings yet.",
       "bk.status.pending_payment":"Awaiting payment","bk.status.paid":"Paid","bk.status.cancelled":"Cancelled",
@@ -1846,8 +1856,41 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
   // 3-денного пробного періоду (тоді просто відкриваємо кабінет) або
   // одразу оплатити тариф і почати без обмежень (тоді ведемо на той самий
   // екран вибору тарифу й оплати, що й для завершеного пробного періоду).
+  // Запасний варіант, якщо сервер підбору полів недоступний: ті самі
+  // базові поля, що й business-profile.js на сервері, і загальний
+  // кабінет — власник не застрягає на першому кроці.
+  const BASE_BUSINESS_FIELDS = {
+    uk: ['Про бізнес', 'Адреса', 'Графік роботи', 'Контакти', 'Послуги та ціни', 'Як записатися або замовити', 'Способи оплати'],
+    en: ['About the business', 'Address', 'Opening hours', 'Contacts', 'Services and prices', 'How to book or order', 'Payment methods'],
+  };
+
+  function fallbackBusinessSetup(description, address, lang) {
+    const labels = BASE_BUSINESS_FIELDS[lang === 'en' ? 'en' : 'uk'];
+    const fields = {};
+    labels.forEach((label, i) => { fields[label] = i === 0 ? description : (i === 1 ? address : ''); });
+    return { businessType: 'generic', fields };
+  }
+
+  async function suggestBusinessSetup(name, description, address) {
+    const lang = getLang();
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/business-setup/suggest`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
+        body: JSON.stringify({ name, description, address, lang }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data || !data.businessType) throw new Error(data && data.error || 'setup failed');
+      return data;
+    } catch (e) {
+      console.warn('[onboarding] business setup fallback:', e.message);
+      return fallbackBusinessSetup(description, address, lang);
+    }
+  }
+
   async function createPropertyFromOnboarding() {
     const name = document.getElementById('obName').value.trim();
+    const description = document.getElementById('obDescription').value.trim();
     const address = document.getElementById('obAddress').value.trim();
     const msg = document.getElementById('obMsg');
     msg.className = 'msg';
@@ -1857,17 +1900,25 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
       msg.textContent = t('onboard.err.nameRequired', getLang());
       return null;
     }
+    if (!description) {
+      msg.className = 'msg error';
+      msg.textContent = t('onboard.err.descRequired', getLang());
+      return null;
+    }
+
+    msg.textContent = t('onboard.preparing', getLang());
+    const setup = await suggestBusinessSetup(name, description, address);
 
     const slug = name.toLowerCase()
       .replace(/[^a-z0-9а-яіїєʼ' ]/gi, '')
       .trim()
       .replace(/\s+/g, '-')
-      .slice(0, 40) || 'hotel';
+      .slice(0, 40) || 'business';
     const propertyId = `${slug}-${Math.random().toString(36).slice(2, 6)}`;
 
     const { data, error } = await supabase
       .from('properties')
-      .insert({ property_id: propertyId, owner_id: currentUser.id, hotel_name: name, address })
+      .insert({ property_id: propertyId, owner_id: currentUser.id, hotel_name: name, address: address || null, business_type: setup.businessType })
       .select()
       .single();
 
@@ -1877,6 +1928,18 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
       return null;
     }
 
+    // Готельний кабінет має власні картки (номери, дані об'єкта); для
+    // решти бізнесів зберігаємо підібрані поля. Невдалий запис полів не
+    // блокує вхід — власник допише їх у кабінеті.
+    if (setup.businessType !== 'hospitality') {
+      const { error: factsError } = await supabase.from('business_facts').insert({
+        property_id: propertyId,
+        fields: setup.fields || {},
+      });
+      if (factsError) console.error('[onboarding] business_facts insert failed:', factsError);
+    }
+
+    msg.textContent = '';
     return data;
   }
 

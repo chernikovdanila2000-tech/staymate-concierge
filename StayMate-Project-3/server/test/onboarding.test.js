@@ -108,3 +108,19 @@ test('the onboarding prompt tells the model fields are not a fixed list, with a 
   assert.match(prompt, /НЕ фіксований список/u);
   assert.match(prompt, /боксерськ/u);
 });
+
+test('finalized profile turns any accommodation into the hotel cabinet', () => {
+  const { finalizeProfile } = require('../onboarding');
+  assert.equal(finalizeProfile({ business_type: 'міні-готель' }).business_type, 'hospitality');
+  assert.equal(finalizeProfile({ business_type: 'садиба', is_accommodation: true }).business_type, 'hospitality');
+  assert.equal(finalizeProfile({ business_type: 'СТО', is_accommodation: false }).business_type, 'СТО');
+});
+
+test('finalized profile adds base fields and keeps the niche ones the AI made', () => {
+  const { finalizeProfile } = require('../onboarding');
+  const profile = finalizeProfile({ business_type: 'СТО', location: 'Львів', fields: { 'Кількість постів': '', 'Графік роботи': 'Пн-Сб 9-19' } });
+  assert.equal(profile.fields['Адреса'], 'Львів');
+  assert.equal(profile.fields['Графік роботи'], 'Пн-Сб 9-19');
+  assert.ok('Кількість постів' in profile.fields);
+  assert.ok('Способи оплати' in profile.fields);
+});

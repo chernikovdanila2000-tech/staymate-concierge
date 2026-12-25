@@ -9,6 +9,7 @@
    ============================================================ */
 
 const { toApiMessages } = require('./message-alternation');
+const { normalizeBusinessType, buildFields } = require('./business-profile');
 
 const ANTHROPIC_API_URL = 'https://api.anthropic.com/v1/messages';
 const MODEL = 'claude-sonnet-5';
@@ -36,7 +37,23 @@ function getOrCreateSession(sessionId) {
 function getSessionProfile(sessionId) {
   const session = sessions.get(sessionId);
   if (!session || session.expiresAt <= Date.now()) return null;
-  return { ...session.profile };
+  return finalizeProfile(session.profile);
+}
+
+/**
+ * Профіль у тому вигляді, в якому кабінет створює акаунт: тип бізнесу
+ * зведений до 'hospitality' для будь-якого проживання (інакше готель
+ * отримав би кабінет без номерів), а до полів під нішу додані базові.
+ */
+function finalizeProfile(profile) {
+  const raw = { ...(profile || {}) };
+  const businessType = normalizeBusinessType({
+    businessType: raw.business_type,
+    isAccommodation: raw.is_accommodation,
+    description: raw.business_name,
+  });
+  const fields = buildFields([], { address: raw.location, existing: raw.fields });
+  return { ...raw, business_type: businessType, fields };
 }
 
 const SAVE_PROFILE_TOOL = {
@@ -47,6 +64,7 @@ const SAVE_PROFILE_TOOL = {
     properties: {
       business_name: { type: 'string' },
       business_type: { type: 'string', description: 'Коротка категорія бізнесу, напр. "боксерський автомат", "перукарня", "юридичні послуги"' },
+      is_accommodation: { type: 'boolean', description: 'true, якщо бізнес здає житло гостям: готель, міні-готель, хостел, апартаменти, квартири подобово, гостьовий будинок, база відпочинку, глемпінг, котеджі, санаторій. Інакше false.' },
       fields: {
         type: 'object',
         description: 'Довільні пари "назва поля -> текстове значення", доречні саме для цього бізнесу. Приклад: {"Графік роботи": "Щодня 10:00-22:00", "Ціна за раунд": "50 грн"}',
@@ -93,11 +111,15 @@ StayAI. Мета розмови в чаті — лише двоє речей, н
 
 ## Інструмент save_business_profile
 business_name і business_type — звичайні рядкові поля; заповнюй і зберігай їх одразу, щойно
-дізнався, не чекаючи кінця розмови. fields — це НЕ фіксований список: щойно стає зрозумілим
-business_type, сам вигадай 4-6 назв полів, доречних саме для цього бізнесу (приклад для
-боксерського автомата: "Графік роботи", "Обладнання", "Ціна за раунд"; для перукарні: "Перелік
-послуг", "Прайс", "Майстри"), і збережи їх через fields одразу З ПОРОЖНІМИ значеннями, напр.
-{"Графік роботи": "", "Обладнання": "", "Ціна за раунд": ""} — це просто підготовлені поля-мітки,
+дізнався, не чекаючи кінця розмови. Разом із ними одразу вистав is_accommodation за описом
+цього поля в інструменті (true лише для бізнесу, що здає житло гостям, інакше false).
+Базові поля (про бізнес, адреса, графік роботи, контакти, послуги та ціни, як записатися або
+замовити, способи оплати) кабінет додає сам — їх НЕ створюй. fields — це НЕ фіксований список,
+а поля САМЕ під нішу:
+щойно стає зрозумілим business_type, сам вигадай 4-7 таких назв (приклад для боксерського
+автомата: "Обладнання", "Ціна за раунд"; для СТО: "Кількість постів", "Майстри", "Марки авто",
+"Гарантія"; для перукарні: "Майстри", "Тривалість послуг"), і збережи їх через fields одразу З
+ПОРОЖНІМИ значеннями, напр. {"Обладнання": "", "Ціна за раунд": ""} — це просто підготовлені поля-мітки,
 власник сам впише в них значення пізніше в кабінеті. НЕ випитуй самі значення цих полів у чаті.
 Можна викликати багато разів; кожен виклик додає/оновлює передані поля, не стираючи вже збережені.
 
@@ -271,6 +293,7 @@ module.exports = {
   runOnboardingTurn,
   createOnboardingTools,
   getSessionProfile,
+  finalizeProfile,
   buildOnboardingSystemPrompt,
   ONBOARDING_TOOL_DEFINITIONS,
 };

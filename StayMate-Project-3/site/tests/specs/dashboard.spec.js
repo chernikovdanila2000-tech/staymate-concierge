@@ -2,7 +2,7 @@ const { test, expect } = require('@playwright/test');
 const { installBackendMock } = require('../helpers/mockBackend');
 
 test.describe('Dashboard — onboarding (new user, no property yet)', () => {
-  test('onboarding form requires a hotel name', async ({ page }) => {
+  test('onboarding form requires a business name', async ({ page }) => {
     await installBackendMock(page, {
       session: { user: { id: 'u1', email: 'user@example.com', created_at: new Date().toISOString() } },
       property: null,
@@ -20,6 +20,7 @@ test.describe('Dashboard — onboarding (new user, no property yet)', () => {
     });
     await page.goto('/cabinet/');
     await page.fill('#obName', 'Test Hotel');
+    await page.fill('#obDescription', 'Міні-готель на 8 номерів у Карпатах');
     await page.fill('#obAddress', 'Kyiv, Main St 1');
     await page.click('#obSubmitTrial');
     await expect(page.locator('#gateScreen')).not.toHaveClass(/hidden/, { timeout: 5000 });
@@ -33,9 +34,75 @@ test.describe('Dashboard — onboarding (new user, no property yet)', () => {
     });
     await page.goto('/cabinet/');
     await page.fill('#obName', 'Test Hotel');
+    await page.fill('#obDescription', 'Міні-готель на 8 номерів у Карпатах');
     await page.click('#obSubmitPay');
     await expect(page.locator('#gateScreen')).not.toHaveClass(/hidden/, { timeout: 5000 });
     await expect(page.locator('#gateTitle')).toContainText('тариф');
+  });
+});
+
+test.describe('Dashboard — onboarding picks the dashboard for the business', () => {
+  const newUser = { user: { id: 'u1', email: 'user@example.com', created_at: new Date().toISOString() } };
+
+  async function onboard(page, { name, description, address }) {
+    await page.goto('/cabinet/');
+    await expect(page.locator('#onboardScreen')).not.toHaveClass(/hidden/, { timeout: 5000 });
+    await page.fill('#obName', name);
+    await page.fill('#obDescription', description);
+    if (address) await page.fill('#obAddress', address);
+    await page.click('#obSubmitTrial');
+    await expect(page.locator('#gateScreen')).not.toHaveClass(/hidden/, { timeout: 5000 });
+  }
+
+  test('the first-login form talks about a business, not a hotel', async ({ page }) => {
+    await installBackendMock(page, { session: newUser, property: null });
+    await page.goto('/cabinet/');
+    await expect(page.locator('#onboardScreen')).not.toHaveClass(/hidden/, { timeout: 5000 });
+    const text = await page.locator('#onboardScreen').innerText();
+    expect(text).toContain('Опишіть свій бізнес');
+    expect(text).not.toMatch(/готел|апартамент/i);
+  });
+
+  test('a business description is required', async ({ page }) => {
+    await installBackendMock(page, { session: newUser, property: null });
+    await page.goto('/cabinet/');
+    await page.fill('#obName', 'Мотор');
+    await page.click('#obSubmitTrial');
+    await expect(page.locator('#obMsg')).toHaveClass(/error/);
+    await expect(page.locator('#obMsg')).toContainText(/опишіть/i);
+  });
+
+  test('a car service gets the AI-chosen type and fields saved', async ({ page }) => {
+    await installBackendMock(page, {
+      session: newUser,
+      property: null,
+      businessSetup: { businessType: 'СТО', fields: { 'Про бізнес': 'СТО на 3 пости', 'Адреса': 'Львів', 'Кількість постів': '' } },
+    });
+    await onboard(page, { name: 'Мотор', description: 'СТО на 3 пости', address: 'Львів' });
+    const st = await page.evaluate(() => window.__qaState);
+    expect(st.property.business_type).toBe('СТО');
+    expect(st.businessFacts.property_id).toBe(st.property.property_id);
+    expect(st.businessFacts.fields['Кількість постів']).toBe('');
+    const calls = await page.evaluate(() => window.__qaBusinessSetupCalls);
+    expect(calls[0]).toMatchObject({ name: 'Мотор', description: 'СТО на 3 пости', address: 'Львів' });
+  });
+
+  test('accommodation gets the hotel dashboard and no generic fields', async ({ page }) => {
+    await installBackendMock(page, { session: newUser, property: null, businessSetup: { businessType: 'hospitality', fields: {} } });
+    await onboard(page, { name: 'Хостел Львів', description: 'Хостел на 20 ліжок' });
+    const st = await page.evaluate(() => window.__qaState);
+    expect(st.property.business_type).toBe('hospitality');
+    expect(st.businessFacts).toBeNull();
+  });
+
+  test('if the setup service is down, the owner still gets base fields', async ({ page }) => {
+    await installBackendMock(page, { session: newUser, property: null, businessSetup: null });
+    await onboard(page, { name: 'Квіти', description: 'Доставка квітів по Києву', address: 'Київ' });
+    const st = await page.evaluate(() => window.__qaState);
+    expect(st.property.business_type).toBe('generic');
+    expect(st.businessFacts.fields['Про бізнес']).toBe('Доставка квітів по Києву');
+    expect(st.businessFacts.fields['Адреса']).toBe('Київ');
+    expect(Object.keys(st.businessFacts.fields)).toContain('Графік роботи');
   });
 });
 
@@ -430,7 +497,7 @@ test.describe('Dashboard — switching language translates the whole cabinet, no
     await page.goto('/cabinet/');
     await expect(page.locator('#onboardScreen')).not.toHaveClass(/hidden/, { timeout: 5000 });
     await switchToEnglish(page);
-    await expect(page.locator('#onboardScreen h1')).toHaveText('Create your hotel profile');
+    await expect(page.locator('#onboardScreen h1')).toHaveText('Describe your business');
     await expect(page.locator('#obSubmitTrial')).toHaveText('Start a free 3-day trial');
   });
 });

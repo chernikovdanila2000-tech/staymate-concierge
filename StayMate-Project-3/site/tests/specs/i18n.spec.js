@@ -172,6 +172,6 @@ test.describe('i18n — browser tab title follows the language switcher (regress
     await page.goto('/cabinet/');
     await expect(page.locator('#dashScreen')).not.toHaveClass(/hidden/, { timeout: 5000 });
     await switchLang(page, 'en');
-    await expect(page).toHaveTitle('StayAI — hotel dashboard');
+    await expect(page).toHaveTitle('StayAI — dashboard');
   });
 });

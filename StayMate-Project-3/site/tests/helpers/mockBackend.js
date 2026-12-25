@@ -26,6 +26,8 @@ const DEFAULT_STATE = {
   failEscalationDelete: false, // simulate RLS silently blocking escalations/conversations .delete() (no error, 0 rows), e.g. before the delete migration is run
   failPropertiesQuery: false, // make the properties select() return an error, to test the cabinet's "stuck on the login screen while actually signed in" failure path
   onboardingProfile: null, // { business_name, business_type, proposedPriceUah, priceJustification, ... } | null — served from GET /api/onboarding-profile/:sessionId
+  businessSetup: { businessType: 'СТО', fields: { 'Про бізнес': '', 'Адреса': '', 'Графік роботи': '', 'Кількість постів': '' } }, // what POST /api/business-setup/suggest returns; null = the endpoint fails (tests the client-side fallback)
+  businessFacts: null, // the business_facts row ({ property_id, fields }) for a non-hotel account
 };
 
 function buildClientSource() {
@@ -147,6 +149,7 @@ function buildClientSource() {
             if (table === 'rooms') return { data: (st.rooms || []).filter((r) => rowMatches(r, filters)), error: null };
             if (table === 'channels') return { data: (st.channels || []).filter((r) => rowMatches(r, filters)), error: null };
             if (table === 'hotel_info') return { data: st.hotelInfo || null, error: null };
+            if (table === 'business_facts') return { data: st.businessFacts || null, error: null };
             if (table === 'escalations') return { data: (st.escalations || []).filter((r) => rowMatches(r, filters)), error: null };
             if (table === 'bookings') return { data: (st.bookings || []).filter((r) => rowMatches(r, filters)), error: null };
             if (table === 'conversations') {
@@ -164,6 +167,11 @@ function buildClientSource() {
                 st.rooms = (st.rooms || []).concat(withIds);
                 __qaPersist();
                 return { data: withIds, error: null };
+              }
+              if (table === 'business_facts') {
+                st.businessFacts = arr[0];
+                __qaPersist();
+                return { data: arr, error: null };
               }
               if (table === 'properties') {
                 st.property = { ...arr[0], subscription_status: 'inactive', trial_ends_at: new Date(Date.now() + 3 * 86400000).toISOString() };
@@ -359,6 +367,19 @@ async function installBackendMock(page, initialState = {}) {
       return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not found' }) });
     }
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ profile: state.onboardingProfile }) });
+  });
+  // POST /api/business-setup/suggest — the real backend asks Claude what
+  // the business is and which dashboard fields it needs.
+  await page.route('**/api/business-setup/suggest', async (route) => {
+    const body = JSON.parse(route.request().postData() || '{}');
+    await page.evaluate((b) => {
+      window.__qaBusinessSetupCalls = window.__qaBusinessSetupCalls || [];
+      window.__qaBusinessSetupCalls.push(b);
+    }, body);
+    if (!state.businessSetup) {
+      return route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'mock failure' }) });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...state.businessSetup, source: 'ai' }) });
   });
   await page.route('**/api/create-subscription-invoice-crypto', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ invoiceUrl: 'https://nowpayments.io/mock-invoice', orderId: 'SUBCMOCK', priceUah: 4999 }) })

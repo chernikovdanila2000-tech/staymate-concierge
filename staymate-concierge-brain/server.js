@@ -45,6 +45,7 @@ const { getHistory, saveHistory } = require('./conversations');
 const { isConversationTakenOver, resolveConversationEscalations } = require('./takeover');
 const { MAX_AUDIO_BYTES, transcribeAudio } = require('./transcription');
 const { runOnboardingTurn, getSessionProfile } = require('./onboarding');
+const { suggestBusinessSetup } = require('./business-profile');
 const {
   verifyMonobankToken,
   fetchMonobankStatement,
@@ -327,6 +328,25 @@ function hasActiveMetaReviewGrant(user, propertyId) {
   );
 }
 
+// Лише перевірка входу (без готелю): для кроків, коли акаунт ще не
+// має жодного бізнесу, напр. підбір полів кабінету при першому вході.
+async function requireSignedInUser(req) {
+  const authHeader = req.headers['authorization'] || '';
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  if (!token) {
+    const err = new Error('Потрібна авторизація.');
+    err.status = 401;
+    throw err;
+  }
+  const { data: { user }, error } = await supabase.auth.getUser(token);
+  if (error || !user) {
+    const err = new Error('Недійсна сесія — увійдіть у кабінет ще раз.');
+    err.status = 401;
+    throw err;
+  }
+  return user;
+}
+
 async function requireOwnedProperty(req, propertyId, { allowMetaReview = false } = {}) {
   const authHeader = req.headers['authorization'] || '';
   const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
@@ -350,7 +370,7 @@ async function requireOwnedProperty(req, propertyId, { allowMetaReview = false }
     .maybeSingle();
 
   if (propError || !property) {
-    const err = new Error('Готель не знайдено.');
+    const err = new Error('Бізнес не знайдено.');
     err.status = 404;
     throw err;
   }
@@ -358,7 +378,7 @@ async function requireOwnedProperty(req, propertyId, { allowMetaReview = false }
   const isMetaReviewer = property.owner_id !== user.id &&
     allowMetaReview && hasActiveMetaReviewGrant(user, property.property_id);
   if (property.owner_id !== user.id && !isMetaReviewer) {
-    const err = new Error('Немає доступу до цього готелю.');
+    const err = new Error('Немає доступу до цього бізнесу.');
     err.status = 403;
     throw err;
   }
@@ -732,13 +752,13 @@ async function sendReplyThroughChannel(propertyId, channel, chatId, text) {
   if (channel === 'telegram') {
     const property = await getProperty(propertyId);
     const botToken = await getTelegramToken(propertyId, property);
-    if (!botToken) throw new Error('Telegram не підключено для цього готелю.');
+    if (!botToken) throw new Error('Telegram не підключено для цього бізнесу.');
     return sendTelegramMessage(botToken, chatId, text);
   }
 
   if (channel === 'viber') {
     const botToken = await getViberToken(propertyId);
-    if (!botToken) throw new Error('Viber не підключено для цього готелю.');
+    if (!botToken) throw new Error('Viber не підключено для цього бізнесу.');
     return sendViberMessage(botToken, chatId, text);
   }
 
@@ -760,7 +780,7 @@ async function sendReplyThroughChannel(propertyId, channel, chatId, text) {
       accessToken = META_WHATSAPP_ACCESS_TOKEN || null;
       phoneNumberId = META_WHATSAPP_PHONE_NUMBER_ID || null;
     }
-    if (!accessToken || !phoneNumberId) throw new Error('WhatsApp не підключено для цього готелю.');
+    if (!accessToken || !phoneNumberId) throw new Error('WhatsApp не підключено для цього бізнесу.');
     return sendWhatsAppMessage(accessToken, phoneNumberId, chatId, text, META_GRAPH_VERSION);
   }
 
@@ -782,7 +802,7 @@ async function sendReplyThroughChannel(propertyId, channel, chatId, text) {
       accessToken = META_INSTAGRAM_ACCESS_TOKEN || null;
       instagramAccountId = META_INSTAGRAM_ACCOUNT_ID || null;
     }
-    if (!accessToken) throw new Error('Instagram не підключено для цього готелю.');
+    if (!accessToken) throw new Error('Instagram не підключено для цього бізнесу.');
     return sendInstagramMessage(accessToken, instagramAccountId, chatId, text, META_GRAPH_VERSION);
   }
 
@@ -801,7 +821,7 @@ async function sendReplyThroughChannel(propertyId, channel, chatId, text) {
     if (!accessToken) {
       accessToken = META_MESSENGER_PAGE_ACCESS_TOKEN || null;
     }
-    if (!accessToken) throw new Error('Messenger не підключено для цього готелю.');
+    if (!accessToken) throw new Error('Messenger не підключено для цього бізнесу.');
     return sendMessengerMessage(accessToken, chatId, text, META_GRAPH_VERSION);
   }
 
@@ -1942,6 +1962,46 @@ const server =
         return;
       }
 
+      // =========================
+      // ПІДБІР ТИПУ БІЗНЕСУ Й ПОЛІВ КАБІНЕТУ (перший вхід, форма
+      // "Опишіть свій бізнес" у cabinet/index.html)
+      // =========================
+
+      if (req.method === 'POST' && req.url === '/api/business-setup/suggest') {
+        const corsHeaders = { 'Access-Control-Allow-Origin': '*' };
+
+        readBody(req).then(async (body) => {
+          let parsed;
+          try {
+            parsed = JSON.parse(body || '{}');
+          } catch {
+            return sendJson(res, 400, { error: 'Некоректний JSON.' }, corsHeaders);
+          }
+
+          try {
+            await requireSignedInUser(req);
+          } catch (error) {
+            return sendJson(res, error.status || 401, { error: error.message }, corsHeaders);
+          }
+
+          const name = String(parsed.name || '').trim().slice(0, 120);
+          const description = String(parsed.description || '').trim();
+          const address = String(parsed.address || '').trim().slice(0, 200);
+          const lang = parsed.lang === 'en' ? 'en' : 'uk';
+          if (!description) {
+            return sendJson(res, 400, { error: 'Опишіть свій бізнес.' }, corsHeaders);
+          }
+          if (description.length > 1500) {
+            return sendJson(res, 400, { error: 'Опис занадто довгий.' }, corsHeaders);
+          }
+
+          const setup = await suggestBusinessSetup({ name, description, address, lang });
+          return sendJson(res, 200, setup, corsHeaders);
+        });
+
+        return;
+      }
+
       if (req.method === 'GET' && req.url.startsWith('/api/onboarding-profile/')) {
         const corsHeaders = { 'Access-Control-Allow-Origin': '*' };
         const sessionId = decodeURIComponent(req.url.slice('/api/onboarding-profile/'.length));
@@ -2064,6 +2124,7 @@ const server =
           '/api/escalations/status',
           '/api/onboarding-chat',
           '/api/onboarding-voice',
+          '/api/business-setup/suggest',
         ].includes(req.url)
       ) {
         res.writeHead(
@@ -2251,7 +2312,7 @@ const server =
                 404,
                 {
                   error:
-                    'Готель не знайдено.',
+                    'Бізнес не знайдено.',
                 }
               );
             }
@@ -2758,7 +2819,7 @@ const server =
                 404,
                 {
                   error:
-                    'Готель не знайдено.',
+                    'Бізнес не знайдено.',
                 },
                 corsHeaders
               );
@@ -3273,7 +3334,7 @@ const server =
                 404,
                 {
                   error:
-                    'Готель не знайдено.',
+                    'Бізнес не знайдено.',
                 },
                 corsHeaders
               );
@@ -3400,7 +3461,7 @@ const server =
 
           const property = await getProperty(propertyId);
           if (!property) {
-            return sendJson(res, 404, { error: 'Готель не знайдено.' }, corsHeaders);
+            return sendJson(res, 404, { error: 'Бізнес не знайдено.' }, corsHeaders);
           }
 
           const orderId = 'SUBC' + Math.random().toString(36).slice(2, 8).toUpperCase();
@@ -3693,7 +3754,7 @@ const server =
                 404,
                 {
                   error:
-                    'Готель не знайдено.',
+                    'Бізнес не знайдено.',
                 },
                 corsHeaders
               );
