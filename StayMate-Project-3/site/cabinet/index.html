@@ -389,27 +389,6 @@ footer{border-top:1px solid var(--line); padding:32px 0;}
     </div>
   </div>
 
-  <!-- Підключення після AI-онбордингу (onboard.html): бізнес і персональна
-       ціна вже відомі, лишається тільки підтвердити й оплатити. -->
-  <div class="hidden wrap-cab" id="obAiScreen">
-    <h1 class="page-title" data-i18n="onboardAi.title">Майже готово</h1>
-    <p class="lede" data-i18n="onboardAi.lede">Ось що ми зафіксували з розмови з AI-консультантом.</p>
-    <div class="card">
-      <div style="margin-bottom:18px;">
-        <div class="hint" data-i18n="onboardAi.businessLabel">Бізнес</div>
-        <div id="obAiBusinessName" style="font-size:17px; font-weight:600;"></div>
-      </div>
-      <div style="margin-bottom:18px;">
-        <div class="hint" data-i18n="onboardAi.priceLabel">Персональна ціна</div>
-        <div id="obAiPrice" style="font-size:26px; font-weight:700;"></div>
-        <div id="obAiJustification" class="hint" style="margin-top:4px;"></div>
-      </div>
-      <div class="actions">
-        <button class="btn-primary" id="obAiConfirmBtn" data-i18n="onboardAi.confirmBtn">Підключити й оплатити</button>
-      </div>
-      <div class="msg" id="obAiMsg"></div>
-    </div>
-  </div>
 
   <!-- Екран "підписку призупинено" / вибір тарифу одразу при онбордингу -->
   <div class="hidden wrap-cab" id="gateScreen">
@@ -417,12 +396,14 @@ footer{border-top:1px solid var(--line); padding:32px 0;}
     <p class="lede" id="gateLede">Оберіть тариф, щоб продовжити користуватися кабінетом і ботом.</p>
     <div class="card">
       <h2 data-i18n="gate.chooseTariff">Оберіть тариф</h2>
-      <p class="hint" data-i18n="gate.planRowHint">Один тариф — на один об'єкт (готель/апартаменти). Оплата — в гривнях.</p>
+      <p class="hint" data-i18n="gate.planRowHint">Один тариф — на один бізнес. Оплата — в гривнях.</p>
       <div class="plan-row" id="gatePlanRow">
         <div class="plan-opt" data-plan="start"><b data-i18n="planCard.start.name">Старт</b><span data-i18n="planCard.start.price">4999 ₴ / міс</span></div>
         <div class="plan-opt" data-plan="pro"><b data-i18n="planCard.pro.name">Профі</b><span data-i18n="planCard.pro.price">9999 ₴ / міс</span></div>
-        <div class="plan-opt" data-plan="network"><b data-i18n="planCard.network.name">Мережа</b><span data-i18n="planCard.network.price">14999 ₴ / міс</span></div>
+        <div class="plan-opt" data-plan="network"><b data-i18n="planCard.network.name">Бізнес</b><span data-i18n="planCard.network.price">14999 ₴ / міс</span></div>
+        <div class="plan-opt" data-plan="enterprise"><b data-i18n="planCard.enterprise.name">Корпоративний</b><span data-i18n="planCard.enterprise.price">19999 ₴ / міс</span></div>
       </div>
+      <p class="hint" data-i18n="planCard.viberNote" style="margin:12px 0 0;">Viber — +5 700 ₴/міс до будь-якого тарифу. Щоб додати його, напишіть нам у «Контакти».</p>
       <div class="actions">
         <button class="btn-primary" id="gatePayBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="3" y="6" width="18" height="12" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M3 10h18" stroke="currentColor" stroke-width="1.8"/></svg><span class="btn-label" data-i18n="gate.payBtn">Карткою</span></button>
         <button class="btn-secondary" id="gatePayCryptoBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.5v9M9.3 9.8h4a1.9 1.9 0 0 1 0 3.8h-2.6a1.9 1.9 0 0 0 0 3.8h4.3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="btn-label" data-i18n="gate.payCryptoBtn">Криптою</span></button>
@@ -463,8 +444,10 @@ footer{border-top:1px solid var(--line); padding:32px 0;}
         <div class="plan-row" id="subPlanRow">
           <div class="plan-opt" data-plan="start"><b data-i18n="planCard.start.name">Старт</b><span data-i18n="planCard.start.price">4999 ₴ / міс</span></div>
           <div class="plan-opt" data-plan="pro"><b data-i18n="planCard.pro.name">Профі</b><span data-i18n="planCard.pro.price">9999 ₴ / міс</span></div>
-          <div class="plan-opt" data-plan="network"><b data-i18n="planCard.network.name">Мережа</b><span data-i18n="planCard.network.price">14999 ₴ / міс</span></div>
+          <div class="plan-opt" data-plan="network"><b data-i18n="planCard.network.name">Бізнес</b><span data-i18n="planCard.network.price">14999 ₴ / міс</span></div>
+        <div class="plan-opt" data-plan="enterprise"><b data-i18n="planCard.enterprise.name">Корпоративний</b><span data-i18n="planCard.enterprise.price">19999 ₴ / міс</span></div>
         </div>
+        <p class="hint" data-i18n="planCard.viberNote" style="margin:12px 0 0;">Viber — +5 700 ₴/міс до будь-якого тарифу. Щоб додати його, напишіть нам у «Контакти».</p>
         <div class="actions">
           <button class="btn-primary" id="subPayBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="3" y="6" width="18" height="12" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M3 10h18" stroke="currentColor" stroke-width="1.8"/></svg><span class="btn-label" data-i18n="sub.payBtn">Карткою</span></button>
           <button class="btn-secondary" id="subPayCryptoBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.5v9M9.3 9.8h4a1.9 1.9 0 0 1 0 3.8h-2.6a1.9 1.9 0 0 0 0 3.8h4.3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="btn-label" data-i18n="sub.payCryptoBtn">Криптою</span></button>
@@ -655,7 +638,7 @@ footer{border-top:1px solid var(--line); padding:32px 0;}
           <span class="channel-name" data-i18n="ch.viber.name">Viber</span>
           <span class="status-pill off" id="pill-viber">Не підключено</span>
         </div>
-        <p class="hint" data-i18n-html="ch.viber.hintHtml">Створіть публічний акаунт (бота) на <a href="https://partners.viber.com/" target="_blank" rel="noopener" style="color:var(--accent-text); text-decoration:underline;">partners.viber.com</a> і вставте токен API нижче. Заявку на комерційне схвалення подано — до відповіді Viber бот вже приймає повідомлення в тестовому режимі.</p>
+        <p class="hint" data-i18n-html="ch.viber.hintHtml">Створіть публічний акаунт (бота) на <a href="https://partners.viber.com/" target="_blank" rel="noopener" style="color:var(--accent-text); text-decoration:underline;">partners.viber.com</a> і вставте токен API нижче. Заявку на комерційне схвалення подано — до відповіді Viber бот вже приймає повідомлення в тестовому режимі. Viber — платна опція: +5 700 ₴/міс до вашого тарифу.</p>
         <label for="tokenViber" data-i18n="ch.viber.tokenLabel">Токен API (auth token)</label>
         <input id="tokenViber" type="text" placeholder="45f679as...">
         <div class="actions">
@@ -864,20 +847,7 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
   // Домен, де лежить widget.js (маркетинговий сайт на Netlify).
   const SITE_ORIGIN = 'https://stayai.online';
 
-  // ---- AI-онбординг (onboard.html): sessionId розмови-інтерв'ю, якщо
-  // власник прийняв персональну ціну там. URL-параметр покриває і прямий
-  // перехід в межах однієї вкладки, і повернення сюди з листа підтвердження
-  // пошти (нова вкладка, де sessionStorage оригінальної вкладки вже
-  // недоступний) — тому дублюємо його і в sessionStorage, і в посилання
-  // emailRedirectTo нижче.
-  const ONBOARDING_SESSION_KEY = 'stayai_onboarding_session';
-  let onboardingSessionId = new URLSearchParams(location.search).get('ob') || '';
-  if (onboardingSessionId) {
-    try { sessionStorage.setItem(ONBOARDING_SESSION_KEY, onboardingSessionId); } catch (e) {}
-  } else {
-    try { onboardingSessionId = sessionStorage.getItem(ONBOARDING_SESSION_KEY) || ''; } catch (e) {}
-  }
-  const cabinetRedirectUrl = SITE_ORIGIN + '/cabinet/' + (onboardingSessionId ? '?ob=' + encodeURIComponent(onboardingSessionId) : '');
+  const cabinetRedirectUrl = SITE_ORIGIN + '/cabinet/';
 
   // ---- i18n: той самий стан мови (localStorage-ключ), що й на решті сайту.
   // Раніше перекладені були тільки шапка й акаунт-меню — решта кабінету
@@ -896,7 +866,7 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
       "acct.resetSent":"Перевірте пошту — надіслали лист для скидання пароля.",
       "acct.logout":"Вийти з акаунту","acct.ariaLabel":"Акаунт",
       "sub.active":"Активна","sub.inactive":"Не активна","sub.trial":"Пробний період","sub.until":"до","sub.daysShort":"дн.",
-      "plan.start":"Старт (4999₴/міс)","plan.pro":"Профі (9999₴/міс)","plan.network":"Мережа (14999₴/міс)",
+      "plan.start":"Старт (4999₴/міс)","plan.pro":"Профі (9999₴/міс)","plan.network":"Бізнес (14999₴/міс)","plan.enterprise":"Корпоративний (19999₴/міс)",
 
       "auth.title.signin":"Вхід у кабінет","auth.title.signup":"Реєстрація",
       "auth.hint":"Керуйте ШІ-асистентом свого бізнесу.",
@@ -997,7 +967,11 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
       "sub.creatingInvoice":"Створюємо рахунок на оплату...",
       "planCard.start.name":"Старт","planCard.start.price":"4999 ₴ / міс",
       "planCard.pro.name":"Профі","planCard.pro.price":"9999 ₴ / міс",
-      "planCard.network.name":"Мережа","planCard.network.price":"14999 ₴ / міс",
+      "planCard.network.name":"Бізнес","planCard.network.price":"14999 ₴ / міс",
+      "planCard.enterprise.name":"Корпоративний","planCard.enterprise.price":"19999 ₴ / міс",
+      "planCard.viberNote":"Viber — +5 700 ₴/міс до будь-якого тарифу. Щоб додати його, напишіть нам у «Контакти».",
+      "sub.enterpriseContact":"Тариф «Корпоративний» підключає менеджер — напишіть нам на сторінці «Контакти».",
+      "onboard.err.descShort":"Опишіть трохи детальніше: чим займаєтесь, які послуги, для кого.",
 
       "hotel.title":"Дані готелю","hotel.hint":"Це ім'я ШІ-адміністратор називає гостям.",
       "hotel.title.generic":"Дані бізнесу","hotel.hint.generic":"Це ім'я ШІ-асистент називає клієнтам.",
@@ -1074,7 +1048,7 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
       "ch.telegram.hintHtml":"Створіть власного бота через <a href=\"https://t.me/BotFather\" target=\"_blank\" rel=\"noopener\" style=\"color:var(--accent-text); text-decoration:underline;\">@BotFather</a> у Telegram (2 хвилини) і вставте отриманий токен нижче.",
       "ch.telegram.tokenLabel":"Токен бота",
       "ch.viber.name":"Viber",
-      "ch.viber.hintHtml":"Створіть публічний акаунт (бота) на <a href=\"https://partners.viber.com/\" target=\"_blank\" rel=\"noopener\" style=\"color:var(--accent-text); text-decoration:underline;\">partners.viber.com</a> і вставте токен API нижче. Заявку на комерційне схвалення подано — до відповіді Viber бот вже приймає повідомлення в тестовому режимі.",
+      "ch.viber.hintHtml":"Створіть публічний акаунт (бота) на <a href=\"https://partners.viber.com/\" target=\"_blank\" rel=\"noopener\" style=\"color:var(--accent-text); text-decoration:underline;\">partners.viber.com</a> і вставте токен API нижче. Заявку на комерційне схвалення подано — до відповіді Viber бот вже приймає повідомлення в тестовому режимі. Viber — платна опція: +5 700 ₴/міс до вашого тарифу.",
       "ch.viber.tokenLabel":"Токен API (auth token)",
       "ch.website.name":"Ваш сайт","ch.website.status":"Готово до використання",
       "ch.website.hintHtml":"Не потребує окремого підключення. Вставте цей код перед <code style=\"font-family:'IBM Plex Mono',monospace; background:var(--accent-soft); padding:2px 6px; border-radius:4px;\">&lt;/body&gt;</code> на сайті вашого готелю — з'явиться кнопка чату з ШІ-адміністратором.",
@@ -1113,7 +1087,7 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
       "acct.resetSent":"Check your inbox — we sent a password reset email.",
       "acct.logout":"Log out","acct.ariaLabel":"Account",
       "sub.active":"Active","sub.inactive":"Inactive","sub.trial":"Trial period","sub.until":"until","sub.daysShort":"d.",
-      "plan.start":"Start (4999₴/mo)","plan.pro":"Pro (9999₴/mo)","plan.network":"Network (14999₴/mo)",
+      "plan.start":"Start (4999₴/mo)","plan.pro":"Pro (9999₴/mo)","plan.network":"Business (14999₴/mo)","plan.enterprise":"Enterprise (19999₴/mo)",
 
       "auth.title.signin":"Log in to your cabinet","auth.title.signup":"Sign up",
       "auth.hint":"Manage your business's AI assistant.",
@@ -1214,7 +1188,11 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
       "sub.creatingInvoice":"Creating a payment invoice...",
       "planCard.start.name":"Start","planCard.start.price":"4999 ₴ / mo",
       "planCard.pro.name":"Pro","planCard.pro.price":"9999 ₴ / mo",
-      "planCard.network.name":"Network","planCard.network.price":"14999 ₴ / mo",
+      "planCard.network.name":"Business","planCard.network.price":"14999 ₴ / mo",
+      "planCard.enterprise.name":"Enterprise","planCard.enterprise.price":"19999 ₴ / mo",
+      "planCard.viberNote":"Viber is +5,700 UAH/mo on any plan. To add it, write to us on the Contacts page.",
+      "sub.enterpriseContact":"The Enterprise plan is set up by a manager — write to us on the Contacts page.",
+      "onboard.err.descShort":"Describe it in a bit more detail: what you do, which services, for whom.",
 
       "hotel.title":"Hotel details","hotel.hint":"This is the name the AI administrator gives guests.",
       "hotel.title.generic":"Business details","hotel.hint.generic":"This is the name the AI assistant gives customers.",
@@ -1291,7 +1269,7 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
       "ch.telegram.hintHtml":"Create your own bot via <a href=\"https://t.me/BotFather\" target=\"_blank\" rel=\"noopener\" style=\"color:var(--accent-text); text-decoration:underline;\">@BotFather</a> on Telegram (2 minutes) and paste the token you get below.",
       "ch.telegram.tokenLabel":"Bot token",
       "ch.viber.name":"Viber",
-      "ch.viber.hintHtml":"Create a public account (bot) at <a href=\"https://partners.viber.com/\" target=\"_blank\" rel=\"noopener\" style=\"color:var(--accent-text); text-decoration:underline;\">partners.viber.com</a> and paste the API token below. A commercial approval request has been submitted — until Viber responds, the bot already accepts messages in test mode.",
+      "ch.viber.hintHtml":"Create a public account (bot) at <a href=\"https://partners.viber.com/\" target=\"_blank\" rel=\"noopener\" style=\"color:var(--accent-text); text-decoration:underline;\">partners.viber.com</a> and paste the API token below. A commercial approval request has been submitted — until Viber responds, the bot already accepts messages in test mode. Viber is a paid add-on: +5,700 UAH/mo on top of your plan.",
       "ch.viber.tokenLabel":"API token (auth token)",
       "ch.website.name":"Your website","ch.website.status":"Ready to use",
       "ch.website.hintHtml":"No separate connection needed. Paste this snippet before <code style=\"font-family:'IBM Plex Mono',monospace; background:var(--accent-soft); padding:2px 6px; border-radius:4px;\">&lt;/body&gt;</code> on your hotel's website — a chat button with the AI administrator will appear.",
@@ -1415,7 +1393,6 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
   const loadingScreen = document.getElementById('loadingScreen');
   const resetScreen = document.getElementById('resetScreen');
   const onboardScreen = document.getElementById('onboardScreen');
-  const obAiScreen = document.getElementById('obAiScreen');
   const gateScreen = document.getElementById('gateScreen');
   const dashScreen = document.getElementById('dashScreen');
   const accountStatus = document.getElementById('accountStatus');
@@ -1425,7 +1402,6 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
   let currentUser = null;
   let currentProperty = null;
   let metaReviewMode = false;
-  let pendingOnboardingProfile = null;
   let rooms = [];
   let channelsByType = {};
 
@@ -1434,7 +1410,6 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
     loadingScreen.classList.add('hidden');
     resetScreen.classList.add('hidden');
     onboardScreen.classList.add('hidden');
-    obAiScreen.classList.add('hidden');
     gateScreen.classList.add('hidden');
     dashScreen.classList.add('hidden');
   }
@@ -1806,27 +1781,7 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
     hideAllScreens();
 
     if (!property) {
-      // Прийшов з onboard.html, де AI уже зібрав профіль і назвав ціну —
-      // пропускаємо звичайну форму назва/адреса й одразу показуємо
-      // підтвердження. Сесія AI-розмови могла протухнути (30 хв TTL) між
-      // onboard.html і підтвердженням email — тоді просто падаємо назад
-      // на звичайну форму, а не блокуємо людину без пояснення.
-      if (onboardingSessionId) {
-        try {
-          const res = await fetch(`${API_BASE_URL}/api/onboarding-profile/${encodeURIComponent(onboardingSessionId)}`);
-          if (res.ok) {
-            const { profile } = await res.json();
-            if (profile && typeof profile.proposedPriceUah === 'number') {
-              pendingOnboardingProfile = profile;
-              document.getElementById('obAiBusinessName').textContent = profile.business_name || '—';
-              document.getElementById('obAiPrice').textContent = profile.proposedPriceUah.toLocaleString('uk-UA') + ' ₴ / міс';
-              document.getElementById('obAiJustification').textContent = profile.priceJustification || '';
-              obAiScreen.classList.remove('hidden');
-              return;
-            }
-          }
-        } catch (e) {}
-      }
+      // Кабінет створюється лише після того, як власник опише свій бізнес.
       onboardScreen.classList.remove('hidden');
       return;
     }
@@ -1905,6 +1860,11 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
       msg.textContent = t('onboard.err.descRequired', getLang());
       return null;
     }
+    if (description.replace(/\s+/g, ' ').length < 20) {
+      msg.className = 'msg error';
+      msg.textContent = t('onboard.err.descShort', getLang());
+      return null;
+    }
 
     msg.textContent = t('onboard.preparing', getLang());
     const setup = await suggestBusinessSetup(name, description, address);
@@ -1959,63 +1919,6 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
     showGate('choose_plan');
   });
 
-  // ---- Підключення після AI-онбордингу (onboard.html) ----
-  onClickGuarded(document.getElementById('obAiConfirmBtn'), async () => {
-    const msg = document.getElementById('obAiMsg');
-    msg.className = 'msg';
-    if (!pendingOnboardingProfile) {
-      msg.className = 'msg error';
-      msg.textContent = t('onboardAi.err.profileLost', getLang());
-      return;
-    }
-    const profile = pendingOnboardingProfile;
-    const name = (profile.business_name || 'Бізнес на StayAI').trim();
-    const slug = name.toLowerCase()
-      .replace(/[^a-z0-9а-яіїєʼ' ]/gi, '')
-      .trim()
-      .replace(/\s+/g, '-')
-      .slice(0, 40) || 'business';
-    const propertyId = `${slug}-${Math.random().toString(36).slice(2, 6)}`;
-
-    msg.textContent = t('onboardAi.connecting', getLang());
-
-    const { data: property, error: propError } = await supabase
-      .from('properties')
-      .insert({
-        property_id: propertyId,
-        owner_id: currentUser.id,
-        hotel_name: name,
-        address: profile.location || null,
-        business_type: profile.business_type || 'generic',
-        custom_price_uah: profile.proposedPriceUah || null,
-      })
-      .select()
-      .single();
-
-    if (propError) {
-      msg.className = 'msg error';
-      msg.textContent = translateAuthError(propError.message);
-      return;
-    }
-
-    // Факти бізнесу не блокують підключення, якщо запис не вдався —
-    // власник завжди може дозаповнити їх пізніше в кабінеті; головне, щоб
-    // акаунт і оплата вже існували.
-    const { error: factsError } = await supabase.from('business_facts').insert({
-      property_id: propertyId,
-      fields: profile.fields || {},
-    });
-    if (factsError) {
-      console.error('[onboarding] business_facts insert failed:', factsError);
-    }
-
-    currentProperty = property;
-    try { sessionStorage.removeItem(ONBOARDING_SESSION_KEY); } catch (e) {}
-
-    onboardScreen.classList.add('hidden');
-    showGate('choose_plan');
-    document.getElementById('gateMsg').textContent = getLang() === 'en' ? 'Custom-price Monobank payments are not available yet.' : 'Оплата індивідуального тарифу через Monobank поки недоступна.';
-  });
 
   // ---- Гейтинг доступу за статусом підписки (Фаза 2.3) ----
   function computeAccess(property) {
@@ -2042,28 +1945,13 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
     const disclosure = document.getElementById('gateDisclosure');
     const planRow = document.getElementById('gatePlanRow');
     payBtn.disabled = false;
-    // Акаунт, підключений через AI-онбординг (onboarding.js), має персональну
-    // ціну замість одного з трьох фіксованих тарифів — показуємо саме її, а
-    // не загальний вибір тарифу, інакше власник міг би випадково оплатити не
-    // ту суму, яку йому щойно назвав AI.
-    const customPriceUah = currentProperty && currentProperty.custom_price_uah;
-    planRow.classList.toggle('hidden', Boolean(customPriceUah));
+    planRow.classList.remove('hidden');
     document.getElementById('gateUseTrialBtn').classList.toggle('hidden', !(['choose_plan','trial_card'].includes(reason) && computeAccess(currentProperty).allowed));
     // Crypto has no saved-card equivalent, so it can't do the "link now,
     // charge at trial end" flow — only offer it for an immediate payment.
-    // Custom (AI-proposed) pricing isn't wired into the crypto invoice path
-    // either, so hide it there too rather than offer a button that would
-    // silently charge a fixed-tier price instead of the quoted one.
-    payCryptoBtn.classList.toggle('hidden', reason === 'trial_card' || Boolean(customPriceUah));
-    cryptoHint.classList.toggle('hidden', reason === 'trial_card' || Boolean(customPriceUah));
-    if (customPriceUah) {
-      payBtn.querySelector('.btn-label').textContent = t('gate.payBtn', lang);
-      disclosure.textContent = t('gate.disclosure.default', lang);
-      document.getElementById('gateTitle').textContent = t('gate.title.custom', lang);
-      document.getElementById('gateLede').textContent = t('gate.lede.custom', lang, {
-        price: customPriceUah.toLocaleString('uk-UA'),
-      });
-    } else if (reason === 'trial_card') {
+    payCryptoBtn.classList.toggle('hidden', reason === 'trial_card');
+    cryptoHint.classList.toggle('hidden', reason === 'trial_card');
+    if (reason === 'trial_card') {
       document.getElementById('gateTitle').textContent = t('gate.trialCard.title', lang);
       document.getElementById('gateLede').textContent = t('gate.trialCard.lede', lang);
       payBtn.querySelector('.btn-label').textContent = t('gate.trialCard.payBtn', lang);
@@ -2079,7 +1967,7 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
         ? t('gate.lede.choosePlan', lang)
         : t('gate.lede.trialEnded', lang);
     }
-    if (!customPriceUah) setupPlanPicker(planRow);
+    setupPlanPicker(planRow);
     gateScreen.classList.remove('hidden');
   }
 
@@ -2114,23 +2002,28 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
     }
   }
 
-  async function createInvoiceAndRedirect(plan, msgEl, isTrial, method, customPriceUah) {
+  async function createInvoiceAndRedirect(plan, msgEl, isTrial, method) {
     if (!plan) {
       msgEl.className = 'msg error';
       msgEl.textContent = t('sub.noPlanSelected', getLang());
+      return;
+    }
+    if (plan === 'enterprise') {
+      msgEl.className = 'msg';
+      msgEl.textContent = t('sub.enterpriseContact', getLang());
       return;
     }
     msgEl.className = 'msg';
     msgEl.textContent = isTrial ? t('sub.creatingTrialLink', getLang()) : t('sub.creatingInvoice', getLang());
     try {
       if (method === 'crypto') {
-        const res = await fetch(API_BASE_URL + '/api/create-subscription-invoice-crypto', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({propertyId:currentProperty.property_id,plan,...(customPriceUah ? {customPriceUah} : {})})});
+        const res = await fetch(API_BASE_URL + '/api/create-subscription-invoice-crypto', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({propertyId:currentProperty.property_id,plan})});
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Payment invoice unavailable.');
         window.location.href = data.invoiceUrl;
         return;
       }
-      if (isTrial || customPriceUah || currentProperty?.custom_price_uah || !['start','pro','network'].includes(plan)) {
+      if (isTrial || !['start','pro','network'].includes(plan)) {
         throw new Error(getLang() === 'en' ? 'Monobank card linking or custom-price payments are not available yet.' : 'Підключення картки або оплата індивідуального тарифу через Monobank поки недоступні.');
       }
       const res = await fetch('https://nyknlyufbwjodbpyehtv.supabase.co/functions/v1/mono-subscriptions', {
@@ -2153,9 +2046,7 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
   let currentGateReason = null;
 
   onClickGuarded(document.getElementById('gatePayBtn'), () => {
-    const customPriceUah = currentProperty && currentProperty.custom_price_uah;
-    const plan = customPriceUah ? 'custom' : selectedGatePlan;
-    return createInvoiceAndRedirect(plan, document.getElementById('gateMsg'), currentGateReason === 'trial_card', undefined, customPriceUah);
+    return createInvoiceAndRedirect(selectedGatePlan, document.getElementById('gateMsg'), currentGateReason === 'trial_card');
   });
   onClickGuarded(document.getElementById('gatePayCryptoBtn'), () => {
     return createInvoiceAndRedirect(selectedGatePlan, document.getElementById('gateMsg'), false, 'crypto');

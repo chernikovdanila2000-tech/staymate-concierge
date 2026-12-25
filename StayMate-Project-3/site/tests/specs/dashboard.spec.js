@@ -63,6 +63,17 @@ test.describe('Dashboard — onboarding picks the dashboard for the business', (
     expect(text).not.toMatch(/готел|апартамент/i);
   });
 
+  test('a one-word description is not enough to create a dashboard', async ({ page }) => {
+    await installBackendMock(page, { session: newUser, property: null });
+    await page.goto('/cabinet/');
+    await page.fill('#obName', 'Мотор');
+    await page.fill('#obDescription', 'СТО');
+    await page.click('#obSubmitTrial');
+    await expect(page.locator('#obMsg')).toHaveClass(/error/);
+    const st = await page.evaluate(() => window.__qaState);
+    expect(st.property).toBeNull();
+  });
+
   test('a business description is required', async ({ page }) => {
     await installBackendMock(page, { session: newUser, property: null });
     await page.goto('/cabinet/');
@@ -78,18 +89,18 @@ test.describe('Dashboard — onboarding picks the dashboard for the business', (
       property: null,
       businessSetup: { businessType: 'СТО', fields: { 'Про бізнес': 'СТО на 3 пости', 'Адреса': 'Львів', 'Кількість постів': '' } },
     });
-    await onboard(page, { name: 'Мотор', description: 'СТО на 3 пости', address: 'Львів' });
+    await onboard(page, { name: 'Мотор', description: 'СТО на 3 пости, ремонт ходової', address: 'Львів' });
     const st = await page.evaluate(() => window.__qaState);
     expect(st.property.business_type).toBe('СТО');
     expect(st.businessFacts.property_id).toBe(st.property.property_id);
     expect(st.businessFacts.fields['Кількість постів']).toBe('');
     const calls = await page.evaluate(() => window.__qaBusinessSetupCalls);
-    expect(calls[0]).toMatchObject({ name: 'Мотор', description: 'СТО на 3 пости', address: 'Львів' });
+    expect(calls[0]).toMatchObject({ name: 'Мотор', description: 'СТО на 3 пости, ремонт ходової', address: 'Львів' });
   });
 
   test('accommodation gets the hotel dashboard and no generic fields', async ({ page }) => {
     await installBackendMock(page, { session: newUser, property: null, businessSetup: { businessType: 'hospitality', fields: {} } });
-    await onboard(page, { name: 'Хостел Львів', description: 'Хостел на 20 ліжок' });
+    await onboard(page, { name: 'Хостел Львів', description: 'Хостел на 20 ліжок у центрі' });
     const st = await page.evaluate(() => window.__qaState);
     expect(st.property.business_type).toBe('hospitality');
     expect(st.businessFacts).toBeNull();
@@ -1045,5 +1056,43 @@ test.describe('Dashboard — Bookings and direct payout (new feature)', () => {
     page.once('dialog', (d) => d.accept());
     await page.click('#disconnectMonobank');
     await expect(page.locator('#pill-monobank')).toContainText(/не підключено/i);
+  });
+});
+
+test.describe('Plans — four fixed plans and the Viber add-on', () => {
+  test('pricing page shows 4999, 9999, 14999 and 19999 plus the Viber add-on', async ({ page }) => {
+    await installBackendMock(page);
+    await page.goto('/pricing.html');
+    const prices = await page.locator('.plan-price b').allInnerTexts();
+    expect(prices.map((p) => p.replace(/\D/g, ''))).toEqual(['4999', '9999', '14999', '19999']);
+    await expect(page.locator('[data-i18n="plan.viber.note"]')).toContainText('5 700');
+    await expect(page.locator('a[data-i18n="plan.enterprise.cta"]')).toHaveAttribute('href', 'contacts.html');
+  });
+
+  test('the cabinet plan picker offers the four plans and no personal price', async ({ page }) => {
+    await installBackendMock(page, {
+      session: { user: { id: 'u1', email: 'user@example.com', created_at: new Date().toISOString() } },
+      property: { property_id: 'p1', hotel_name: 'Test', business_type: 'СТО', custom_price_uah: 3000, subscription_status: 'inactive', trial_ends_at: new Date(Date.now() - 86400000).toISOString() },
+    });
+    await page.goto('/cabinet/');
+    await expect(page.locator('#gateScreen')).not.toHaveClass(/hidden/, { timeout: 5000 });
+    await expect(page.locator('#gatePlanRow')).toBeVisible();
+    await expect(page.locator('#gatePlanRow .plan-opt')).toHaveCount(4);
+    await expect(page.locator('#gatePlanRow')).toContainText('19999');
+    await expect(page.locator('#gateScreen')).not.toContainText('3 000');
+    await expect(page.locator('#gateScreen [data-i18n="planCard.viberNote"]')).toContainText('5 700');
+  });
+
+  test('choosing the Enterprise plan asks to contact us instead of charging', async ({ page }) => {
+    await installBackendMock(page, {
+      session: { user: { id: 'u1', email: 'user@example.com', created_at: new Date().toISOString() } },
+      property: { property_id: 'p1', hotel_name: 'Test', business_type: 'СТО', subscription_status: 'inactive', trial_ends_at: new Date(Date.now() - 86400000).toISOString() },
+    });
+    await page.goto('/cabinet/');
+    await expect(page.locator('#gateScreen')).not.toHaveClass(/hidden/, { timeout: 5000 });
+    await page.click('#gatePlanRow .plan-opt[data-plan="enterprise"]');
+    await page.click('#gatePayBtn');
+    await expect(page.locator('#gateMsg')).toContainText('Контакти');
+    expect(page.url()).toContain('/cabinet/');
   });
 });

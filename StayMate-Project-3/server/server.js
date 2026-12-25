@@ -52,7 +52,6 @@ const {
 const { verifyIpnSignature: verifyNowPaymentsIpn } = require('./nowpayments');
 const {
   createSubscriptionInvoice,
-  createCustomSubscriptionInvoice,
   createCryptoSubscriptionInvoice,
   cancelRegularPayment,
 } = require('./tools');
@@ -3154,7 +3153,6 @@ const server =
             const {
               propertyId,
               plan,
-              customPriceUah,
             } = parsed;
 
             if (
@@ -3197,24 +3195,14 @@ const server =
                 .toUpperCase();
 
             try {
-              // Акаунт, підключений через AI-онбординг (onboarding.js),
-              // має персональну ціну замість одного з трьох фіксованих
-              // тарифів — plan: 'custom' + customPriceUah замінюють пошук
-              // за ключем SUBSCRIPTION_PLANS на прямий рахунок на цю суму.
+              // Лише фіксовані тарифи: сума завжди береться з
+              // SUBSCRIPTION_PLANS на сервері, ніколи з запиту браузера
+              // (раніше plan: 'custom' дозволяв підставити будь-яку суму).
               const {
                 invoiceUrl,
                 priceUah,
               } =
-                plan === 'custom'
-                  ? await createCustomSubscriptionInvoice(
-                      {
-                        orderId,
-                        priceUah: customPriceUah,
-                        propertyName:
-                          property.hotel_name,
-                      }
-                    )
-                  : await createSubscriptionInvoice(
+                await createSubscriptionInvoice(
                   {
                     orderId,
                     plan,

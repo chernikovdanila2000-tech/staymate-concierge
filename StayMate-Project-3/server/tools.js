@@ -138,7 +138,8 @@ async function cancelRegularPayment(orderReference) {
 const SUBSCRIPTION_PLANS = {
   start: { label: 'Старт', priceUah: 4999 },
   pro: { label: 'Профі', priceUah: 9999 },
-  network: { label: 'Мережа', priceUah: 14999 },
+  network: { label: 'Бізнес', priceUah: 14999 },
+  enterprise: { label: 'Корпоративний', priceUah: 19999 },
 };
 
 async function createSubscriptionInvoice({ orderId, plan, propertyName, autoRenewDateBegin }) {
@@ -167,22 +168,6 @@ async function createSubscriptionInvoice({ orderId, plan, propertyName, autoRene
  * один із трьох фіксованих тарифів SUBSCRIPTION_PLANS — тому напряму
  * викликає createWayForPayInvoice, минаючи пошук за ключем тарифу.
  */
-async function createCustomSubscriptionInvoice({ orderId, priceUah, propertyName, autoRenewDateBegin }) {
-  const price = Number(priceUah);
-  if (!Number.isInteger(price) || price <= 0) {
-    throw new Error('Некоректна сума customPriceUah.');
-  }
-
-  const { invoiceUrl } = await createWayForPayInvoice({
-    orderReference: orderId,
-    productName: `StayAI — індивідуальний тариф ${propertyName || ''}`.trim(),
-    price,
-    currency: 'UAH',
-    serviceUrl: `${API_BASE_URL}/webhook/wayforpay-subscription`,
-    regular: autoRenewDateBegin ? { mode: 'monthly', dateBegin: autoRenewDateBegin } : undefined,
-  });
-  return { invoiceUrl, priceUah: price };
-}
 
 /**
  * Той самий тариф, але оплата криптовалютою через NOWPayments замість
@@ -533,7 +518,6 @@ module.exports = {
   getToolDefinitions,
   createTools,
   createSubscriptionInvoice,
-  createCustomSubscriptionInvoice,
   createCryptoSubscriptionInvoice,
   cancelRegularPayment,
   SUBSCRIPTION_PLANS,

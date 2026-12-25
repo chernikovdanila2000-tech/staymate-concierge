@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>StayAI — Підключення бізнесу</title>
+<title>StayAI — Консультація</title>
 <link rel="icon" href="favicon.svg?v=2" type="image/svg+xml">
 <link rel="icon" href="favicon-32.png?v=2" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
@@ -54,14 +54,7 @@ a{color:inherit;}
 .ob-msg.ai{align-self:flex-start; background:var(--chat-ai-bg); color:var(--chat-ai-fg); border-bottom-left-radius:4px;}
 .ob-msg.pending{align-self:flex-start; color:var(--muted); font-style:italic; font-size:13px;}
 
-.ob-price-card{align-self:stretch; background:var(--surface); border:1px solid var(--line-strong); border-radius:var(--radius-l); padding:22px; box-shadow:var(--shadow-soft);}
-.ob-price-card .label{font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 6px;}
-.ob-price-card .amount{font-family:'Space Grotesk',sans-serif; font-size:34px; font-weight:700; margin:0 0 10px;}
-.ob-price-card .amount span{font-size:16px; font-weight:500; color:var(--muted);}
-.ob-price-card .why{font-size:13.5px; color:var(--ink-soft); margin:0 0 18px;}
-.ob-price-actions{display:flex; gap:10px;}
 .ob-btn{border:none; border-radius:100px; padding:12px 22px; font-size:14px; font-weight:600; cursor:pointer; font-family:inherit;}
-.ob-btn-accept{background:var(--accent); color:var(--accent-ink); flex:1;}
 .ob-btn-decline{background:transparent; color:var(--ink-soft); border:1px solid var(--line-strong);}
 .ob-btn:disabled{opacity:.6; cursor:default;}
 
@@ -94,8 +87,8 @@ a{color:inherit;}
 
 <div class="wrap">
   <div class="ob-head">
-    <h1>Розкажіть про свій бізнес</h1>
-    <p>StayAI сама підбере формат і ціну — просто відповідайте на питання.</p>
+    <h1>Запитайте про StayAI</h1>
+    <p>Розкажіть, чим займаєтесь, — ШІ пояснить, як StayAI відповідатиме саме вашим клієнтам.</p>
   </div>
 
   <div class="ob-body" id="obBody"></div>
@@ -109,13 +102,12 @@ a{color:inherit;}
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12h15M13 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </button>
   </div>
-  <div class="ob-fixed-plan">...або <a href="pricing.html">обрати готовий тариф</a> без розмови з ШІ</div>
+  <div class="ob-fixed-plan">Готові почати? <a href="cabinet/">Підключити StayAI</a> · <a href="pricing.html">Тарифи</a></div>
 </div>
 
 <script>
   const API_BASE_URL = 'https://staymate-concierge-production.up.railway.app';
   const SESSION_KEY = 'stayai_onboarding_session';
-  const QUOTE_KEY = 'stayai_onboarding_quote';
 
   let sessionId = null;
   try { sessionId = sessionStorage.getItem(SESSION_KEY); } catch (e) {}
@@ -138,36 +130,6 @@ a{color:inherit;}
     return el;
   }
 
-  function addPriceCard(priceProposal) {
-    const card = document.createElement('div');
-    card.className = 'ob-price-card';
-    card.innerHTML =
-      '<p class="label">Персональна пропозиція</p>' +
-      '<p class="amount">' + priceProposal.priceUah.toLocaleString('uk-UA') + ' <span>грн / міс</span></p>' +
-      '<p class="why"></p>' +
-      '<div class="ob-price-actions">' +
-        '<button type="button" class="ob-btn ob-btn-accept">Прийняти й підключити</button>' +
-        '<button type="button" class="ob-btn ob-btn-decline">Не зараз</button>' +
-      '</div>';
-    card.querySelector('.why').textContent = priceProposal.justification || '';
-    const acceptBtn = card.querySelector('.ob-btn-accept');
-    const declineBtn = card.querySelector('.ob-btn-decline');
-    acceptBtn.addEventListener('click', () => {
-      acceptBtn.disabled = true;
-      declineBtn.disabled = true;
-      acceptBtn.textContent = 'Переходимо...';
-      try {
-        sessionStorage.setItem(QUOTE_KEY, sessionId);
-      } catch (e) {}
-      window.location.href = 'cabinet/?ob=' + encodeURIComponent(sessionId);
-    });
-    declineBtn.addEventListener('click', () => {
-      card.remove();
-      addMessage('ai', 'Добре, розкажіть детальніше, і я запропоную іншу ціну.');
-    });
-    body.appendChild(card);
-    body.scrollTop = body.scrollHeight;
-  }
 
   function setBusy(busy) {
     sendBtn.disabled = busy;
@@ -192,8 +154,7 @@ a{color:inherit;}
         pending.remove();
         setBusy(false);
         if (data && data.reply) addMessage('ai', data.reply);
-        if (data && data.priceProposal) addPriceCard(data.priceProposal);
-        if (!data || (!data.reply && !data.priceProposal)) {
+        if (!data || !data.reply) {
           addMessage('ai', 'Вибачте, сталася технічна помилка. Спробуйте, будь ласка, ще раз.');
         }
       })
@@ -360,7 +321,7 @@ a{color:inherit;}
     sessionStorage.removeItem('stayai_onboarding_first_message');
   } catch (e) {}
 
-  addMessage('ai', 'Привіт! Розкажіть, яким бізнесом ви займаєтесь — а я підберу формат підключення й персональну ціну.');
+  addMessage('ai', 'Привіт! Я консультант StayAI. Розкажіть, яким бізнесом ви займаєтесь, — і я поясню, як StayAI відповідатиме саме вашим клієнтам.');
   if (firstMessage) send(firstMessage);
 </script>
 </body>

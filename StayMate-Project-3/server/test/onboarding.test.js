@@ -71,22 +71,9 @@ test('save_business_profile ignores a non-object fields value instead of crashin
   assert.equal(session.profile.fields, undefined);
 });
 
-test('propose_price records the quote on the profile and as the session’s last proposal', () => {
-  const session = { profile: {} };
-  const tools = createOnboardingTools(session);
 
-  const result = tools.propose_price({ price_uah: 5999, justification: 'Середній потік клієнтів.' });
-
-  assert.deepEqual(result, { ok: true });
-  assert.equal(session.profile.proposedPriceUah, 5999);
-  assert.equal(session.profile.priceJustification, 'Середній потік клієнтів.');
-  assert.deepEqual(session.lastPriceProposal, { priceUah: 5999, justification: 'Середній потік клієнтів.' });
-});
-
-test('tool schema requires the fields propose_price and the server depend on', () => {
-  const proposePrice = ONBOARDING_TOOL_DEFINITIONS.find((t) => t.name === 'propose_price');
-  assert.deepEqual(proposePrice.input_schema.required, ['price_uah', 'justification']);
-
+test('the consultant chat has no price tool, only the quiet profile note', () => {
+  assert.deepEqual(ONBOARDING_TOOL_DEFINITIONS.map((t) => t.name), ['save_business_profile']);
   const saveProfile = ONBOARDING_TOOL_DEFINITIONS.find((t) => t.name === 'save_business_profile');
   assert.deepEqual(saveProfile.input_schema.required, []);
 });
@@ -95,18 +82,19 @@ test('getSessionProfile returns null for a session that was never created', () =
   assert.equal(getSessionProfile('does-not-exist'), null);
 });
 
-test('the onboarding prompt never mentions hotel/room concepts and tells the model to use propose_price, not to haggle', () => {
+test('the consultant prompt never names prices or tariffs and points to the pricing page instead', () => {
   const prompt = buildOnboardingSystemPrompt();
-  assert.doesNotMatch(prompt, /готел|номер|бронюван/u);
-  assert.match(prompt, /propose_price/u);
-  assert.match(prompt, /save_business_profile/u);
-  assert.match(prompt, /Не веди переговори про ціну сам/u);
+  assert.doesNotMatch(prompt, /\d[\d ]*\s*(грн|₴)/u);
+  assert.doesNotMatch(prompt, /propose_price/u);
+  assert.match(prompt, /Не називай жодних цін/u);
+  assert.match(prompt, /pricing\.html/u);
 });
 
-test('the onboarding prompt tells the model fields are not a fixed list, with a worked non-hospitality example', () => {
+test('the consultant prompt does not promise features StayAI lacks', () => {
   const prompt = buildOnboardingSystemPrompt();
-  assert.match(prompt, /НЕ фіксований список/u);
-  assert.match(prompt, /боксерськ/u);
+  assert.match(prompt, /Інтеграцій з PMS, Booking\.com, CRM чи касами поки немає/u);
+  assert.match(prompt, /НЕ вміє/u);
+  assert.match(prompt, /save_business_profile/u);
 });
 
 test('finalized profile turns any accommodation into the hotel cabinet', () => {
