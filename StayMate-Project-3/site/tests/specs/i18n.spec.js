@@ -148,13 +148,13 @@ test.describe('i18n — browser tab title follows the language switcher (regress
   test('index.html: tab title switches to English, and back to Ukrainian', async ({ page }) => {
     await installBackendMock(page);
     await page.goto('/index.html');
-    await expect(page).toHaveTitle(/ІІ-адміністратор/);
+    await expect(page).toHaveTitle(/ШІ-адміністратор/);
     await switchLang(page, 'en');
-    await expect(page).toHaveTitle('StayAI — AI front-desk for apartments');
+    await expect(page).toHaveTitle('StayAI — AI assistant for your business');
     const stillCyrillic = await page.title();
     expect(CYRILLIC.test(stillCyrillic), `tab title still has Cyrillic after switching to EN: "${stillCyrillic}"`).toBe(false);
     await switchLang(page, 'uk');
-    await expect(page).toHaveTitle('StayAI — ІІ-адміністратор для апартаментів');
+    await expect(page).toHaveTitle('StayAI — ШІ-адміністратор для вашого бізнесу');
   });
 
   test('pricing.html: tab title switches with the language too, not just index.html', async ({ page }) => {
