@@ -35,8 +35,8 @@
     window.gtag('consent','default',{analytics_storage:'granted',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
     window.gtag('js', new Date());
     const context = {page_location:url.href,page_referrer:referrer,page_title:'StayAI | '+pages[canonical]};
-    window.gtag('config', ID, {...context,send_page_view:false,allow_google_signals:false,allow_ad_personalization_signals:false});
-    window.gtag('event','page_view',context);
+    window.gtag('config', ID, {...context,send_page_view:true,allow_google_signals:false,allow_ad_personalization_signals:false});
+
     const tag = document.createElement('script');
     tag.async = true; tag.src = 'https://www.googletagmanager.com/gtag/js?id=' + ID;
     document.head.appendChild(tag);

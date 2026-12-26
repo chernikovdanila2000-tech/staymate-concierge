@@ -12,7 +12,7 @@ test('consent, traffic labels, privacy and withdrawal',async({page})=>{
  await panel.getByRole('button',{name:'Дозволити аналітику'}).click();
  await expect.poll(()=>tags.length).toBe(1);
  const result=await page.evaluate(()=>Array.from(window.dataLayer).map(x=>Array.from(x)));
- const event=result.find(x=>x[0]==='event'&&x[1]==='page_view');
+ const event=result.find(x=>x[0]==='config');
  expect(event[2].page_location).toContain('utm_content=pizza_reel_1');
  expect(event[2].page_location).not.toContain('private');
  expect(result.find(x=>x[0]==='config')[2].allow_google_signals).toBe(false);
