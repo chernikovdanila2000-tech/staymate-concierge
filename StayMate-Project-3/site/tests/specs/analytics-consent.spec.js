@@ -1,0 +1,30 @@
+const { test, expect }=require('@playwright/test');
+test('consent, traffic labels, privacy and withdrawal',async({page})=>{
+ const tags=[]; await page.route('https://www.googletagmanager.com/**',async r=>{tags.push(r.request().url());await r.fulfill({status:200,body:'',contentType:'application/javascript'})});
+ await page.goto('/?utm_source=tiktok&utm_medium=social&utm_campaign=pizza&utm_content=pizza_reel_1&email=private%40example.com');
+ const panel=page.locator('#stayai-analytics-consent');
+ await expect(panel).toBeVisible();
+ expect(tags).toHaveLength(0);
+ await panel.getByRole('button',{name:'Відхилити'}).click();
+ await expect(panel).toBeHidden();
+ await page.reload(); await expect(panel).toBeHidden();expect(tags).toHaveLength(0);
+ await page.getByRole('button',{name:'Налаштування аналітики'}).click();
+ await panel.getByRole('button',{name:'Дозволити аналітику'}).click();
+ await expect.poll(()=>tags.length).toBe(1);
+ const result=await page.evaluate(()=>Array.from(window.dataLayer).map(x=>Array.from(x)));
+ const event=result.find(x=>x[0]==='event'&&x[1]==='page_view');
+ expect(event[2].page_location).toContain('utm_content=pizza_reel_1');
+ expect(event[2].page_location).not.toContain('private');
+ expect(result.find(x=>x[0]==='config')[2].allow_google_signals).toBe(false);
+ await page.getByRole('button',{name:'Налаштування аналітики'}).click();
+ await panel.getByRole('button',{name:'Відхилити'}).click();
+ expect(await page.evaluate(()=>window['ga-disable-G-9CVN049HK7'])).toBe(true);
+ await page.reload(); await expect(panel).toBeHidden();expect(tags).toHaveLength(1);
+ await page.locator('#stayaiMascotChat').click(); await expect(page).toHaveURL(/onboard\.html/);await expect(panel).toHaveCount(0);
+});
+test('mobile consent panel fits viewport',async({page})=>{
+ await page.setViewportSize({width:320,height:740});await page.goto('/');
+ const panel=page.locator('#stayai-analytics-consent');await expect(panel).toBeVisible();
+ const box=await panel.boundingBox();expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(320);expect(box.y+box.height).toBeLessThanOrEqual(740);
+ await panel.getByRole('button',{name:'Відхилити'}).click();await expect(panel).toBeHidden();
+});
