@@ -380,6 +380,7 @@ html[data-theme="dark"] .toast{background:var(--accent); color:var(--accent-ink)
 .toast.on{opacity:1; transform:translate(-50%, 0);}
 
 </style>
+<link rel="stylesheet" href="stayai-brand.css?v=1">
 <script>(function(){try{var m=localStorage.getItem('stayMateThemeMode')||'dark';document.documentElement.setAttribute('data-theme',m);}catch(e){document.documentElement.setAttribute('data-theme','dark');}})();</script>
 </head>
 <body>
@@ -437,6 +438,11 @@ html[data-theme="dark"] .toast{background:var(--accent); color:var(--accent-ink)
       <h1><span data-i18n="home.h1pre">Клієнти пишуть.</span> <em data-i18n="home.h1em">StayAI відповідає.</em></h1>
       <p class="hero-sub" data-i18n="home.sub">ШІ-асистент для будь-якого бізнесу: консультує, бронює та приймає оплату.</p>
       <div class="hero-onboard">
+        <a href="onboard.html" class="stayai-mascot-link" id="stayaiMascotChat">
+          <img src="assets/stayai-brand/mascot.webp" width="82" height="70" alt="">
+          <span><strong data-i18n="home.onboard.mascotCta">Поспілкуйтеся зі StayAI →</strong>
+          <small data-i18n="home.onboard.mascotHint">Спробувати демочат</small></span>
+        </a>
         <form class="hero-onboard-form" id="heroOnboardForm">
           <input type="text" id="heroOnboardInput" maxlength="800" autocomplete="off" data-i18n-ph="home.onboard.placeholder" placeholder="Опиши свій бізнес текстом або голосом">
           <button type="button" class="hero-onboard-icon-btn hero-onboard-mic" id="heroOnboardMic" data-i18n-aria="home.onboard.micLabel" aria-label="Диктувати голосом">
@@ -468,7 +474,7 @@ html[data-theme="dark"] .toast{background:var(--accent); color:var(--accent-ink)
       <div class="chat-card reveal">
         <div class="chat-head">
           <div class="chat-head-id">
-            <div class="chat-avatar">S</div>
+            <div class="chat-avatar stayai-chat-avatar"><img src="assets/stayai-brand/mark.webp" width="34" height="34" alt=""></div>
             <div>
               <div class="chat-head-name">StayAI</div>
               <div class="chat-head-status" data-i18n="home.chat.status">на зв'язку</div>
@@ -634,6 +640,8 @@ uk: {
   "home.onboard.placeholder":"Опиши свій бізнес текстом або голосом",
   "home.onboard.micLabel":"Диктувати голосом","home.onboard.sendLabel":"Почати",
   "home.onboard.hint":"Запитайте ШІ, як StayAI працюватиме саме у вашому бізнесі.",
+  "home.onboard.mascotCta":"Поспілкуйтеся зі StayAI →",
+  "home.onboard.mascotHint":"Спробувати демочат",
   "home.proof1val":"24/7","home.proof1label":"без вихідних",
   "home.proof2val":"< 9 сек","home.proof2label":"середній час відповіді",
   "home.proof3val":"Будь-яка мова","home.proof3label":"відповідає мовою клієнта",
@@ -773,6 +781,8 @@ en: {
   "home.onboard.placeholder":"Describe your business by text or voice",
   "home.onboard.micLabel":"Speak instead","home.onboard.sendLabel":"Start",
   "home.onboard.hint":"Ask the AI how StayAI would work for your business.",
+  "home.onboard.mascotCta":"Chat with StayAI →",
+  "home.onboard.mascotHint":"Try the demo chat",
   "home.proof1val":"24/7","home.proof1label":"no days off",
   "home.proof2val":"< 9 sec","home.proof2label":"average reply time",
   "home.proof3val":"Any language","home.proof3label":"replies in the customer's language",

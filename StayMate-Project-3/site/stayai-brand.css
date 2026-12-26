@@ -1,0 +1,29 @@
+/* Brand identity: retain the existing theme and layout. */
+.logo-mark {
+  width: 29px; height: 29px; border-radius: 0;
+  background: url('assets/stayai-brand/mark.webp') center / contain no-repeat;
+  display: inline-block; flex-shrink: 0;
+}
+.logo-mark::after { content: none; }
+.stayai-chat-avatar {
+  background: transparent;
+  display: flex; align-items: center; justify-content: center;
+}
+.stayai-chat-avatar img { width: 100%; height: 100%; object-fit: contain; }
+.stayai-mascot-link {
+  display: inline-flex; align-items: center; gap: 14px;
+  margin: 0 0 12px; padding: 6px 14px 6px 8px;
+  color: var(--ink); text-decoration: none;
+  background: var(--surface); border: 1px solid var(--line-strong);
+  border-radius: 20px; text-align: left; max-width: 100%;
+  font-size: 14px; font-weight: 600; line-height: 1.35;
+  transition: border-color .18s ease, transform .18s ease;
+}
+.stayai-mascot-link img { width: 82px; height: 70px; object-fit: contain; flex-shrink:0; }
+.stayai-mascot-link strong { display: block; font-weight:600; }
+.stayai-mascot-link small { color: var(--muted); font-size:12px; font-weight:400; }
+.stayai-mascot-link:hover { border-color:#36baf3; transform: translateY(-2px); }
+.stayai-mascot-link:focus-visible { outline:2px solid #36baf3; outline-offset:4px; }
+.stayai-consult-mascot { width:92px; height:80px; object-fit:contain; margin:0 auto 6px; display:block; }
+@media(max-width:420px){.stayai-mascot-link{gap:9px;padding-right:10px}.stayai-mascot-link img{width:70px;height:60px}.stayai-consult-mascot{width:74px;height:64px}}
+@media(prefers-reduced-motion:reduce){.stayai-mascot-link{transition:none}.stayai-mascot-link:hover{transform:none}}
