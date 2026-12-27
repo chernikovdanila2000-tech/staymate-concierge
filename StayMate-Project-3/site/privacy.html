@@ -439,8 +439,8 @@ html[data-theme="dark"] .toast{background:var(--accent); color:var(--accent-ink)
   <div class="wrap">
     <span class="kicker" data-i18n="privacy.hero.kicker">Юридична інформація</span>
     <h1 data-i18n="privacy.hero.title">Політика конфіденційності</h1>
-    <p class="legal-updated lang-uk">Останнє оновлення: 22 вересня 2026 р.</p>
-    <p class="legal-updated lang-en">Last updated: September 22, 2026.</p>
+    <p class="legal-updated lang-uk">Останнє оновлення: 27 грудня 2026 р.</p>
+    <p class="legal-updated lang-en">Last updated: December 27, 2026.</p>
   </div>
 </section>
 
@@ -472,24 +472,26 @@ html[data-theme="dark"] .toast{background:var(--accent); color:var(--accent-ink)
 
     <h2>2. Хто є хто</h2>
     <ul>
-      <li><b>Власник</b> — особа чи готель, що зареєструвала обліковий запис у кабінеті StayAI.</li>
-      <li><b>Гість</b> — особа, яка спілкується з ШІ-адміністратором через підключені канали (Telegram, Viber, WhatsApp, Instagram, Messenger, чат-віджет на сайті готелю) від імені готелю Власника.</li>
+      <li><b>Власник</b> — фізична особа, ФОП або організація, що зареєструвала обліковий запис у кабінеті StayAI для свого бізнесу.</li>
+      <li><b>Клієнт бізнесу</b> — особа, яка спілкується з ШІ-агентом Власника через підключені канали (Telegram, Viber, WhatsApp, Instagram, Messenger або чат на сайті бізнесу).</li>
     </ul>
-    <p>Щодо даних Власника StayAI виступає <b>оператором (контролером)</b> персональних даних. Щодо даних Гостя StayAI обробляє дані <b>від імені та за дорученням Власника</b> (як процесор) — саме Власник визначає, з якими гостями і через які канали спілкується Сервіс.</p>
+    <p>Щодо даних Власника StayAI виступає <b>оператором (контролером)</b> персональних даних. Щодо даних Клієнта бізнесу StayAI обробляє дані <b>від імені та за дорученням Власника</b> (як процесор) — саме Власник визначає, з якими клієнтами і через які канали спілкується Сервіс.</p>
+
+    <p>Для відвідувачів сайту та демочату StayAI обробляє дані звернення, зокрема текст або голос, які відвідувач добровільно надає для демонстрації та відповіді. Власник відповідає за правомірність даних, які передає для роботи агента, та інформування своїх клієнтів. Не надсилайте через демочат паролі, повні реквізити карток або чутливі персональні дані.</p>
 
     <h2>3. Які дані ми збираємо</h2>
     <h3>3.1 Дані Власника (обліковий запис)</h3>
     <ul>
       <li>Email та пароль — пароль зберігається у зашифрованому/хешованому вигляді через Supabase Auth, StayAI не бачить його у відкритому вигляді.</li>
-      <li>Назва та адреса готелю чи апартаментів, дані про номери (тип, ціна, місткість).</li>
+      <li>Назва, адреса, опис бізнесу, контакти, графік, послуги, товари, ціни, правила та інші відомості, які Власник надає для налаштування агента; для готелів — також дані про номери.</li>
       <li>Статус підписки та історія оплат — без збереження повного номера картки, його обробляє платіжний провайдер.</li>
       <li>Реквізити підключення каналів зв'язку (токени ботів Telegram/Viber, дані Meta для WhatsApp/Instagram) — зберігаються в зашифрованому вигляді й розшифровуються лише на сервері в момент надсилання повідомлення.</li>
     </ul>
-    <h3>3.2 Дані Гостя</h3>
+    <h3>3.2 Дані Клієнта бізнесу</h3>
     <ul>
-      <li>Текст повідомлень, які гість надсилає ШІ-адміністратору, включно з текстом, розпізнаним із голосового повідомлення.</li>
-      <li>Ідентифікатор гостя в каналі спілкування (напр. Telegram chat_id, номер WhatsApp, Instagram-акаунт) — залежно від каналу.</li>
-      <li>Ім'я та контактні дані, які гість вказує при бронюванні.</li>
+      <li>Текст повідомлень, які клієнт надсилає ШІ-агенту, включно з текстом, розпізнаним із голосового повідомлення.</li>
+      <li>Ідентифікатор клієнта в каналі спілкування (напр. Telegram chat_id, номер WhatsApp, Instagram-акаунт) — залежно від каналу.</li>
+      <li>Ім'я та контактні дані, які клієнт вказує під час звернення, замовлення, запису чи бронювання.</li>
       <li>Причина й деталі звернення, якщо його передано живому адміністратору (ескалація).</li>
     </ul>
     <h3>3.3 Технічні дані</h3>
@@ -497,13 +499,14 @@ html[data-theme="dark"] .toast{background:var(--accent); color:var(--accent-ink)
 
     <h2>4. Для чого ми використовуємо дані</h2>
     <ul>
-      <li>Надання самого Сервісу: розпізнавання, кому належить повідомлення, формування відповіді ШІ-адміністратора, перевірка наявності номерів, оформлення бронювання.</li>
+      <li>Надання самого Сервісу: розпізнавання, кому належить повідомлення, формування відповіді ШІ-адміністратора, обробка запитів, замовлень, записів і бронювань залежно від налаштованих функцій бізнесу.</li>
       <li>Автентифікація та захист облікового запису Власника.</li>
       <li>Обробка оплати підписки.</li>
       <li>Технічна підтримка та відповіді на звернення.</li>
       <li>Виконання законних вимог (наприклад, на запит державних органів у передбачених законом випадках).</li>
     </ul>
-    <p>Ми <b>не</b> використовуємо дані Гостей чи Власників для реклами, не продаємо їх третім особам і не використовуємо рекламні cookies третіх сторін. Google Analytics використовується лише на публічних сторінках StayAI за окремою добровільною згодою (розділ 7).</p>
+    <p>Обробка здійснюється для виконання договору або дій на запит користувача до його укладення, виконання законних обов’язків, забезпечення безпеки й роботи Сервісу та, коли це потрібно, на підставі згоди.</p>
+    <p>Ми <b>не</b> використовуємо дані Клієнтів бізнесу чи Власників для реклами, не продаємо їх третім особам і не використовуємо рекламні cookies третіх сторін. Google Analytics використовується лише на публічних сторінках StayAI за окремою добровільною згодою (розділ 7).</p>
 
     <h2>5. Хто ще отримує доступ до даних (субпроцесори)</h2>
     <p>Для роботи Сервісу ми користуємось наступними технічними постачальниками — кожен обробляє лише той обсяг даних, який потрібен для його функції:</p>
@@ -512,21 +515,21 @@ html[data-theme="dark"] .toast{background:var(--accent); color:var(--accent-ink)
       <li><b>Railway</b> — хостинг серверної частини (обробка вебхуків від месенджерів).</li>
       <li><b>Netlify</b> — хостинг сайту та особистого кабінету.</li>
       <li><b>Anthropic (Claude API)</b> — обробляє текст переписки для формування відповіді ШІ-адміністратора.</li>
-      <li><b>OpenAI (gpt-4o-mini-transcribe)</b> — розпізнає текст із голосових повідомлень гостей, якщо гість надсилає голосове.</li>
+      <li><b>Cloudflare Workers AI або OpenAI</b> — розпізнавання голосових повідомлень, залежно від налаштувань сервера.</li>
       <li><b>Resend</b> — надсилання службових email (підтвердження, сповіщення про вхід).</li>
-      <li><b>Monobank</b> — обробка платежів підписки; дані картки обробляються безпосередньо провайдером, StayAI їх не бачить і не зберігає.</li>
-      <li><b>Telegram, Viber, Meta (WhatsApp/Instagram/Messenger)</b> — платформи-месенджери, які Гість сам обирає для спілкування; на їх використання поширюються також власні умови й політики конфіденційності цих платформ.</li>
+      <li><b>Monobank</b> — обробка платежів підписки на захищеній сторінці банку; повні реквізити картки обробляє банк, StayAI їх не отримує. StayAI обробляє відомості про рахунок, суму та статус оплати.<br><b>NOWPayments</b> — обробка платежів криптовалютою, якщо Власник обирає цей спосіб.</li>
+      <li><b>Telegram, Viber, Meta (WhatsApp/Instagram/Messenger)</b> — платформи-месенджери, які Клієнт бізнесу сам обирає для спілкування; на їх використання поширюються також власні умови й політики конфіденційності цих платформ.</li>
     </ul>
 
     <h2>6. Передача даних за кордон</h2>
-    <p>Частина перелічених постачальників (зокрема Anthropic, OpenAI, Supabase, Meta) обробляє дані на серверах за межами України, зокрема в США. Передаючи дані таким постачальникам, ми покладаємось на їхні власні договірні й технічні гарантії захисту даних (шифрування з'єднання, обмежений доступ). Використовуючи Сервіс, Гість і Власник погоджуються з такою передачею в обсязі, необхідному для роботи Сервісу.</p>
+    <p>Частина перелічених постачальників (зокрема Anthropic, OpenAI, Supabase, Meta) обробляє дані на серверах за межами України, зокрема в США. Передаючи дані таким постачальникам, ми покладаємось на їхні власні договірні й технічні гарантії захисту даних (шифрування з'єднання, обмежений доступ). Передача здійснюється за наявності належної правової підстави та з урахуванням вимог застосовного законодавства.</p>
 
     <h2>7. Cookies та localStorage</h2>
     <p>Сервіс використовує функціональні (необхідні для роботи) технології зберігання в браузері:</p>
     <ul>
       <li>токен сесії Supabase — щоб не входити в кабінет повторно;</li>
       <li>обрана мова інтерфейсу (uk/en) та тема оформлення (світла/темна);</li>
-      <li>ідентифікатор сесії чат-віджета на сайті готелю — щоб продовжити діалог при поверненні на сторінку.</li>
+      <li>ідентифікатор сесії чат-віджета на сайті бізнесу — щоб продовжити діалог при поверненні на сторінку.</li>
     </ul>
     <p>Ми не використовуємо рекламні cookies третіх сторін. Шрифти сайту завантажуються з Google Fonts (fonts.googleapis.com/fonts.gstatic.com) — під час завантаження шрифту Google технічно бачить IP-адресу запиту, як і для будь-якого зовнішнього ресурсу на сторінці.</p>
 
@@ -545,10 +548,10 @@ html[data-theme="dark"] .toast{background:var(--accent); color:var(--accent-ink)
     <p>Для реалізації цих прав звертайтесь на email нижче — ми відповімо протягом розумного строку, як правило не пізніше 30 днів. Інструкції для запиту на видалення даних доступні на сторінці <a href="/data-deletion.html">«Видалення даних»</a>.</p>
 
     <h2>10. Безпека</h2>
-    <p>Ми застосовуємо технічні заходи захисту: шифрування з'єднання (HTTPS) для всього трафіку, шифрування токенів підключення каналів у базі даних, розмежування доступу до даних кожного готелю на рівні бази даних (Row Level Security) — власник одного готелю технічно не може побачити дані іншого.</p>
+    <p>Ми застосовуємо технічні заходи захисту: шифрування з'єднання (HTTPS) для всього трафіку, шифрування токенів підключення каналів у базі даних, розмежування доступу до даних окремих бізнесів на рівні бази даних (Row Level Security).</p>
 
     <h2>11. Діти</h2>
-    <p>Сервіс призначений для бізнес-використання (готелі, апартаменти) і не адресований особам молодше 16 років. Якщо ви вважаєте, що ми ненавмисно зібрали дані дитини, зв'яжіться з нами для видалення.</p>
+    <p>Сервіс призначений для використання підприємствами та підприємцями різних галузей і не адресований особам молодше 16 років. Якщо ви вважаєте, що ми ненавмисно зібрали дані дитини, зв'яжіться з нами для видалення.</p>
 
     <h2>12. Зміни Політики</h2>
     <p>Ми можемо оновлювати цю Політику. Дата останнього оновлення вказана вгорі сторінки. Про суттєві зміни повідомимо на сайті.</p>
@@ -582,24 +585,26 @@ html[data-theme="dark"] .toast{background:var(--accent); color:var(--accent-ink)
 
     <h2>2. Who's who</h2>
     <ul>
-      <li><b>Owner</b> — the person or hotel that registered an account in the StayAI dashboard.</li>
-      <li><b>Guest</b> — a person chatting with the AI agent through a connected channel (Telegram, Viber, WhatsApp, Instagram, Messenger, the hotel's website widget) on behalf of the Owner's property.</li>
+      <li><b>Owner</b> — the individual, sole proprietor or organisation that registered a StayAI account for its business.</li>
+      <li><b>Business Customer</b> — a person chatting with the Owner’s AI agent through a connected channel (Telegram, Viber, WhatsApp, Instagram, Messenger or the business website chat).</li>
     </ul>
-    <p>For the Owner's own account data, StayAI acts as the <b>data controller</b>. For Guest data, StayAI processes it <b>on the Owner's behalf</b> (as a processor) — it's the Owner who decides which guests and which channels the Service talks to.</p>
+    <p>For the Owner's own account data, StayAI acts as the <b>data controller</b>. For Business Customer data, StayAI processes it <b>on the Owner's behalf</b> (as a processor) — it's the Owner who decides which customers and which channels the Service talks to.</p>
+
+    <p>For website and demo-chat visitors, StayAI processes inquiry information, including text or voice voluntarily supplied for the demonstration and response. The Owner is responsible for the lawful provision of data used by its agent and informing its customers. Do not submit passwords, full card details or sensitive personal data through the demo chat.</p>
 
     <h2>3. What data we collect</h2>
     <h3>3.1 Owner data (account)</h3>
     <ul>
       <li>Email and password — the password is stored hashed/encrypted via Supabase Auth; StayAI never sees it in plain text.</li>
-      <li>Property name and address, room data (type, price, capacity).</li>
+      <li>Business name, address, description, contacts, hours, services, products, prices, rules and other information supplied by the Owner to configure the agent; for hotels, also room information.</li>
       <li>Subscription status and payment history — without storing the full card number, which the payment provider handles.</li>
       <li>Messaging-channel connection credentials (Telegram/Viber bot tokens, Meta data for WhatsApp/Instagram) — stored encrypted and decrypted only on the server at the moment a message is sent.</li>
     </ul>
-    <h3>3.2 Guest data</h3>
+    <h3>3.2 Business Customer data</h3>
     <ul>
-      <li>The text of messages the guest sends the AI agent, including text transcribed from a voice message.</li>
-      <li>The guest's identifier on that channel (e.g. a Telegram chat_id, a WhatsApp number, an Instagram handle) — depending on the channel.</li>
-      <li>Name and contact details the guest provides when booking.</li>
+      <li>The text of messages the customer sends the AI agent, including text transcribed from a voice message.</li>
+      <li>The customer’s identifier on that channel (e.g. a Telegram chat_id, a WhatsApp number, an Instagram handle) — depending on the channel.</li>
+      <li>Name and contact details the customer provides when making an inquiry, order, appointment or reservation.</li>
       <li>The reason and details of a request, if it's handed off to a human manager (escalation).</li>
     </ul>
     <h3>3.3 Technical data</h3>
@@ -607,13 +612,14 @@ html[data-theme="dark"] .toast{background:var(--accent); color:var(--accent-ink)
 
     <h2>4. Why we use it</h2>
     <ul>
-      <li>Providing the Service itself: identifying who a message belongs to, generating the AI agent's reply, checking room availability, processing a booking.</li>
+      <li>Providing the Service itself: identifying who a message belongs to, generating the AI agent's reply, handling inquiries, orders, appointments and reservations where configured for the business.</li>
       <li>Authenticating and securing the Owner's account.</li>
       <li>Processing subscription payments.</li>
       <li>Technical support and replying to inquiries.</li>
       <li>Complying with legal obligations (e.g. a lawful request from a government authority).</li>
     </ul>
-    <p>We <b>do not</b> use Guest or Owner data for advertising, do not sell it to third parties, and do not use third-party advertising cookies. Google Analytics is used only on public StayAI pages with separate voluntary consent (section 7).</p>
+    <p>Processing is based on performance of a contract or steps requested before entering into it, legal obligations, service operation and security, and consent where required.</p>
+    <p>We <b>do not</b> use Business Customer or Owner data for advertising, do not sell it to third parties, and do not use third-party advertising cookies. Google Analytics is used only on public StayAI pages with separate voluntary consent (section 7).</p>
 
     <h2>5. Who else gets access to it (sub-processors)</h2>
     <p>To run the Service, we rely on the following technical vendors — each handles only the data its function needs:</p>
@@ -622,21 +628,21 @@ html[data-theme="dark"] .toast{background:var(--accent); color:var(--accent-ink)
       <li><b>Railway</b> — backend hosting (processing messenger webhooks).</li>
       <li><b>Netlify</b> — hosting for the website and the dashboard.</li>
       <li><b>Anthropic (Claude API)</b> — processes conversation text to generate the AI agent's reply.</li>
-      <li><b>OpenAI (gpt-4o-mini-transcribe)</b> — transcribes guest voice messages, when a guest sends one.</li>
+      <li><b>Cloudflare Workers AI or OpenAI</b> — transcribes voice messages according to server configuration.</li>
       <li><b>Resend</b> — sends transactional email (confirmations, sign-in notices).</li>
-      <li><b>Monobank</b> — processes subscription payments; card details are handled directly by the provider, StayAI never sees or stores them.</li>
-      <li><b>Telegram, Viber, Meta (WhatsApp/Instagram/Messenger)</b> — the messaging platforms the Guest chooses to use; their own terms and privacy policies also apply.</li>
+      <li><b>Monobank</b> — processes subscription payments on the bank’s secure payment page; the bank handles full card details, which StayAI does not receive. StayAI processes invoice, amount and payment status information.<br><b>NOWPayments</b> — processes cryptocurrency payments if the Owner selects that method.</li>
+      <li><b>Telegram, Viber, Meta (WhatsApp/Instagram/Messenger)</b> — the messaging platforms the Business Customer chooses to use; their own terms and privacy policies also apply.</li>
     </ul>
 
     <h2>6. International data transfers</h2>
-    <p>Some of the vendors above (notably Anthropic, OpenAI, Supabase, Meta) process data on servers outside Ukraine, including in the US. When we transfer data to them, we rely on their own contractual and technical safeguards (encrypted connections, restricted access). By using the Service, both the Guest and the Owner consent to such transfers to the extent needed to provide the Service.</p>
+    <p>Some of the vendors above (notably Anthropic, OpenAI, Supabase, Meta) process data on servers outside Ukraine, including in the US. When we transfer data to them, we rely on their own contractual and technical safeguards (encrypted connections, restricted access). Transfers are subject to an appropriate legal basis and applicable law.</p>
 
     <h2>7. Cookies and localStorage</h2>
     <p>The Service uses functional (strictly necessary) browser storage:</p>
     <ul>
       <li>a Supabase session token — so you don't have to log back into the dashboard every time;</li>
       <li>your chosen interface language (uk/en) and theme (light/dark);</li>
-      <li>a session id for the hotel-website chat widget — so a conversation can continue when you return to the page.</li>
+      <li>a session id for the business website chat widget — so a conversation can continue when you return to the page.</li>
     </ul>
     <p>We don't use third-party advertising cookies. The site's fonts load from Google Fonts (fonts.googleapis.com/fonts.gstatic.com) — as with any external resource on a page, Google technically sees the requesting IP address when a font is fetched.</p>
 
@@ -655,10 +661,10 @@ html[data-theme="dark"] .toast{background:var(--accent); color:var(--accent-ink)
     <p>To exercise these rights, contact us at the email below — we'll respond within a reasonable time, typically no later than 30 days. Data-deletion instructions are available at <a href="/data-deletion.html">Data deletion</a>.</p>
 
     <h2>10. Security</h2>
-    <p>We apply technical safeguards: encrypted connections (HTTPS) for all traffic, encrypted storage of channel-connection tokens in the database, and database-level access isolation between properties (Row Level Security) — the owner of one property technically cannot see another's data.</p>
+    <p>We apply technical safeguards: encrypted connections (HTTPS) for all traffic, encrypted storage of channel-connection tokens in the database, and database-level access isolation between businesses (Row Level Security).</p>
 
     <h2>11. Children</h2>
-    <p>The Service is intended for business use (hotels, apartments) and is not directed at anyone under 16. If you believe we've inadvertently collected a child's data, contact us and we'll delete it.</p>
+    <p>The Service is intended for businesses across different industries and is not directed at anyone under 16. If you believe we've inadvertently collected a child's data, contact us and we'll delete it.</p>
 
     <h2>12. Changes to this Policy</h2>
     <p>We may update this Policy from time to time. The "last updated" date is shown at the top of the page. We'll announce material changes on the site.</p>
