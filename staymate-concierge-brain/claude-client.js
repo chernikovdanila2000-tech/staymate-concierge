@@ -12,13 +12,13 @@ const { getBusinessInfo } = require('./business-info');
 const { toApiMessages } = require('./message-alternation');
 
 const ANTHROPIC_API_URL = 'https://api.anthropic.com/v1/messages';
-const MODEL = 'claude-sonnet-5';
+const { SONNET, HAIKU, chooseModel, estimateUsage, stripOldThinking } = require('./model-routing');
 const MAX_TOOL_ROUNDS = 5;
 const INITIAL_MAX_TOKENS = 4096;
 const RETRY_MAX_TOKENS = 8192;
 const EMPTY_REPLY_FALLBACK = 'Вибачте, зараз не можу підготувати відповідь. Спробуйте, будь ласка, ще раз або зверніться до адміністратора.'; // запобіжник від нескінченного циклу викликів інструментів
 
-async function callClaude(messages, { propertyName, businessType, hotelInfo, businessInfo }, maxTokens = INITIAL_MAX_TOKENS) {
+async function callClaude(messages, { propertyName, businessType, hotelInfo, businessInfo, model = SONNET, routingEnabled = false, reason = 'legacy' }, maxTokens = INITIAL_MAX_TOKENS) {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) {
     throw new Error('ANTHROPIC_API_KEY не встановлено в змінних середовища.');
@@ -32,8 +32,10 @@ async function callClaude(messages, { propertyName, businessType, hotelInfo, bus
       'anthropic-version': '2023-06-01',
     },
     body: JSON.stringify({
-      model: MODEL,
+      model,
       max_tokens: maxTokens,
+      ...(model === HAIKU ? { thinking: { type: 'disabled' } } : {}),
+      ...(routingEnabled ? { cache_control: { type: 'ephemeral' } } : {}),
       system: buildSystemPrompt({ propertyName, businessType, hotelInfo, businessInfo }),
       tools: getToolDefinitions(businessType),
       messages,
@@ -45,7 +47,10 @@ async function callClaude(messages, { propertyName, businessType, hotelInfo, bus
     throw new Error(`Anthropic API помилка ${response.status}: ${errText}`);
   }
 
-  return response.json();
+  const result = await response.json();
+  const usage = estimateUsage(model, result.usage);
+  if (usage) console.info('[ai-usage]', JSON.stringify({ ...usage, reason }));
+  return result;
 }
 
 /**
@@ -72,10 +77,24 @@ async function runConciergeTurn(conversationHistory, property) {
   // field on a message besides role/content, so each call sends a
   // stripped, alternation-normalized copy instead of `messages` itself.
   let messages = [...conversationHistory];
-
+  const routingEnabled = process.env.STAYAI_MODEL_ROUTING === 'true';
+  let { model, reason } = chooseModel(messages, { enabled: routingEnabled });
+  // Prior completed turns may contain model-specific signatures. Keep all tool pairs;
+  // remove only old thinking blocks before starting the new model's turn.
+  let apiHistory = routingEnabled ? stripOldThinking(messages) : messages;
+  let currentTurnStart = messages.length;
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
-    const apiMessages = toApiMessages(messages);
-    let data = await callClaude(apiMessages, { propertyName, businessType, hotelInfo, businessInfo });
+    let apiMessages = toApiMessages(routingEnabled ? [...apiHistory, ...messages.slice(currentTurnStart)] : messages);
+    let data;
+    try {
+      data = await callClaude(apiMessages, { propertyName, businessType, hotelInfo, businessInfo, model, routingEnabled, reason });
+    } catch (err) {
+      // Do not replay a request after a tool was executed. Only fall back on initial
+      // Haiku request errors that indicate unavailable or incompatible model.
+      if (model !== HAIKU || round !== 0 || !/Anthropic API .* (400|403|404):/.test(String(err.message))) throw err;
+      model = SONNET; reason = 'haiku_unavailable';
+      data = await callClaude(apiMessages, { propertyName, businessType, hotelInfo, businessInfo, model, routingEnabled, reason });
+    }
 
     let blocks = Array.isArray(data.content) ? data.content : [];
     let toolUseBlocks = blocks.filter(b => b && b.type === 'tool_use');
@@ -86,7 +105,18 @@ async function runConciergeTurn(conversationHistory, property) {
     // Retry once with a larger budget, without saving the incomplete turn.
     if (toolUseBlocks.length === 0 && textBlocks.length === 0 && data.stop_reason === 'max_tokens') {
       console.warn('[concierge] Claude exhausted output tokens before producing guest-visible content; retrying.');
-      data = await callClaude(apiMessages, { propertyName, businessType, hotelInfo, businessInfo }, RETRY_MAX_TOKENS);
+      if (model === HAIKU && round === 0) { model = SONNET; reason = 'haiku_empty'; }
+      data = await callClaude(apiMessages, { propertyName, businessType, hotelInfo, businessInfo, model, routingEnabled, reason }, RETRY_MAX_TOKENS);
+      blocks = Array.isArray(data.content) ? data.content : [];
+      toolUseBlocks = blocks.filter(b => b && b.type === 'tool_use');
+      textBlocks = blocks.filter(b => b && b.type === 'text' && typeof b.text === 'string' && b.text.trim());
+    }
+
+    // A routine request that turns into a real booking goes to Sonnet before
+    // running any tool. No side effect has been performed yet.
+    if (model === HAIKU && toolUseBlocks.some(b => b.name === 'create_booking')) {
+      model = SONNET; reason = 'booking_tool';
+      data = await callClaude(apiMessages, { propertyName, businessType, hotelInfo, businessInfo, model, routingEnabled, reason });
       blocks = Array.isArray(data.content) ? data.content : [];
       toolUseBlocks = blocks.filter(b => b && b.type === 'tool_use');
       textBlocks = blocks.filter(b => b && b.type === 'text' && typeof b.text === 'string' && b.text.trim());
