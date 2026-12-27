@@ -1909,7 +1909,13 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
     if (!data) return;
     currentProperty = data;
     onboardScreen.classList.add('hidden');
-    showGate('trial_card');
+    const access = computeAccess(currentProperty);
+    if (access.allowed) {
+      gateScreen.classList.add('hidden');
+      await showDashboard();
+    } else {
+      showGate(access.reason);
+    }
   });
 
   onClickGuarded(document.getElementById('obSubmitPay'), async () => {

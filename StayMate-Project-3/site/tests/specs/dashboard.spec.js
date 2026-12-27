@@ -13,7 +13,7 @@ test.describe('Dashboard — onboarding (new user, no property yet)', () => {
     await expect(page.locator('#obMsg')).toContainText(/назву/i);
   });
 
-  test('choosing the free trial creates the property and goes to the card-linking gate', async ({ page }) => {
+  test('choosing the free trial opens the dashboard without requiring a card', async ({ page }) => {
     await installBackendMock(page, {
       session: { user: { id: 'u1', email: 'user@example.com', created_at: new Date().toISOString() } },
       property: null,
@@ -23,8 +23,10 @@ test.describe('Dashboard — onboarding (new user, no property yet)', () => {
     await page.fill('#obDescription', 'Міні-готель на 8 номерів у Карпатах');
     await page.fill('#obAddress', 'Kyiv, Main St 1');
     await page.click('#obSubmitTrial');
-    await expect(page.locator('#gateScreen')).not.toHaveClass(/hidden/, { timeout: 5000 });
-    await expect(page.locator('#gateTitle')).toContainText('картку');
+    await expect(page.locator('#dashScreen')).not.toHaveClass(/hidden/, { timeout: 5000 });
+    await expect(page.locator('#gateScreen')).toHaveClass(/hidden/);
+    const state = await page.evaluate(() => window.__qaState);
+    expect(new Date(state.property.trial_ends_at).getTime()).toBeGreaterThan(Date.now());
   });
 
   test('choosing "pay now" also lands on the plan picker', async ({ page }) => {
@@ -51,7 +53,8 @@ test.describe('Dashboard — onboarding picks the dashboard for the business', (
     await page.fill('#obDescription', description);
     if (address) await page.fill('#obAddress', address);
     await page.click('#obSubmitTrial');
-    await expect(page.locator('#gateScreen')).not.toHaveClass(/hidden/, { timeout: 5000 });
+    await expect(page.locator('#dashScreen')).not.toHaveClass(/hidden/, { timeout: 5000 });
+    await expect(page.locator('#gateScreen')).toHaveClass(/hidden/);
   }
 
   test('the first-login form talks about a business, not a hotel', async ({ page }) => {
