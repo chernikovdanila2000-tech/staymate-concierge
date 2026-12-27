@@ -380,6 +380,10 @@ html[data-theme="dark"] .toast{background:var(--accent); color:var(--accent-ink)
 .toast.on{opacity:1; transform:translate(-50%, 0);}
 
 
+.floating-connect{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:48;display:inline-flex;align-items:center;gap:9px;padding:11px 15px;border:1px solid var(--accent);border-radius:100px;background:var(--surface);color:var(--ink);text-decoration:none;font-size:13px;font-weight:600;box-shadow:0 5px 20px rgba(0,0,0,.16);transition:background .2s,color .2s,transform .2s;white-space:nowrap;}
+.floating-connect:hover{background:var(--accent);color:var(--accent-ink);transform:translateY(-2px);}
+.floating-connect:focus-visible{outline:2px solid var(--accent);outline-offset:3px;}
+@media(max-width:700px){.floating-connect{right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));font-size:12px;padding:9px 12px;}footer{padding-bottom:82px;}}
 .hero-onboard-brand{display:flex;align-items:center;justify-content:center;flex:0 0 40px;width:40px;height:40px;border-radius:50%;text-decoration:none;}
 .hero-onboard-brand img{width:34px;height:34px;object-fit:contain;}
 .hero-onboard-brand:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
@@ -498,6 +502,7 @@ html[data-theme="dark"] .toast{background:var(--accent); color:var(--accent-ink)
 </section>
 </div>
 
+
 <section class="surface-section">
   <div class="wrap">
     <div class="section-head reveal">
@@ -532,6 +537,7 @@ html[data-theme="dark"] .toast{background:var(--accent); color:var(--accent-ink)
     </div>
   </div>
 </section>
+
 
 <section>
   <div class="wrap">
@@ -578,13 +584,17 @@ html[data-theme="dark"] .toast{background:var(--accent); color:var(--accent-ink)
   </div>
 </section>
 
-<section class="surface-section">
+
+<section class="surface-section" style="padding:40px 0 64px;">
   <div class="wrap" style="text-align:center;">
-    <h2 class="reveal" data-i18n="home.cta.title" style="font-size:clamp(26px,3vw,36px);">Готові підключити StayAI?</h2>
-    <p class="reveal" data-i18n="home.cta.desc" style="margin-top:14px;color:var(--ink-soft);font-size:16.5px;">Оберіть тариф і активуйте підписку за кілька хвилин.</p>
-    <a href="pricing.html" class="btn-primary reveal" data-i18n="home.cta.button" style="margin-top:28px;display:inline-flex;">Обрати тариф</a>
+    <div class="reveal" style="padding:28px 20px;border:1px solid var(--line);border-radius:24px;background:var(--surface);">
+      <img src="assets/stayai-brand/mark.webp" width="52" height="52" alt="StayAI" style="display:block;margin:0 auto 12px;object-fit:contain;">
+      <h2 data-i18n="home.cta.title" style="font-size:clamp(26px,3.5vw,40px);letter-spacing:-.035em;">Менше рутини. Більше часу на бізнес.</h2>
+      <a href="pricing.html" class="btn-primary" data-i18n="home.cta.pricing" style="margin-top:18px;display:inline-flex;">Підключити StayAI</a>
+    </div>
   </div>
 </section>
+<a href="pricing.html" class="floating-connect" aria-label="Підключити StayAI"><span data-i18n="home.cta.pricing">Підключити StayAI</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
 
 <footer>
   <div class="wrap footer-row">
@@ -678,7 +688,7 @@ uk: {
   "cap.card4.title":"Передає складні випадки","cap.card4.desc":"Якщо ситуація нестандартна — скарга, спір, форс-мажор — діалог іде до менеджера.",
   "cap.card5.title":"Приймає оплату","cap.card5.desc":"Депозит, повна оплата чи передоплата — клієнт платить за захищеним посиланням, ви бачите статус.",
   "cap.card6.title":"Росте разом з бізнесом","cap.card6.desc":"Від одного майстра чи квартири до мережі — кожну точку можна налаштувати окремо.",
-  "home.cta.title":"Готові підключити StayAI?","home.cta.desc":"Оберіть тариф і активуйте підписку за кілька хвилин.","home.cta.button":"Обрати тариф",
+  "home.cta.title":"Менше рутини. Більше часу на бізнес.","home.cta.desc":"Відповіді клієнтам, заявки та бронювання, навіть коли ви зайняті.","home.cta.button":"Спробувати StayAI","home.cta.pricing":"Підключити StayAI",
 
   "features.hero.kicker":"Можливості","features.hero.title":"Що вміє StayAI",
   "features.hero.desc":"Повний перелік того, що асистент робить самостійно — від першого повідомлення клієнта до оплати чи заявки.",
@@ -710,6 +720,7 @@ uk: {
   "plan.enterprise.f3":"Налаштування відповідей бота під ваші процеси","plan.enterprise.f4":"Найвищий пріоритет підтримки",
   "plan.enterprise.cta":"Зв'язатися",
   "plan.viber.note":"Viber — +5 700 ₴/міс до будь-якого тарифу. Усі інші канали вже входять у тариф.",
+  "plan.viber.addon":"Viber — +5 700 ₴/міс, за бажанням",
   "plan.auto.note":"Для готелів і квартир подобово бот ще й перевіряє вільні номери та бронює за вашим календарем у кабінеті.",
 
   "checkout.hero.kicker":"Оформлення","checkout.hero.title":"Обрати тариф",
@@ -819,7 +830,7 @@ en: {
   "cap.card4.title":"Escalates tricky cases","cap.card4.desc":"When something's non-standard — a complaint, a dispute, force majeure — the chat goes to a manager.",
   "cap.card5.title":"Takes payment","cap.card5.desc":"Deposit, full payment or prepayment — customers pay via a secure link and you see the status.",
   "cap.card6.title":"Grows with your business","cap.card6.desc":"From a single specialist or apartment to a chain — each location is set up on its own.",
-  "home.cta.title":"Ready to connect StayAI?","home.cta.desc":"Pick a plan and activate your subscription in minutes.","home.cta.button":"Choose a plan",
+  "home.cta.title":"Less routine. More time for business.","home.cta.desc":"Customer replies, requests and bookings, even when you're busy.","home.cta.button":"Try StayAI","home.cta.pricing":"Connect StayAI",
 
   "features.hero.kicker":"Features","features.hero.title":"What StayAI can do",
   "features.hero.desc":"The full list of what the assistant handles on its own — from a customer's first message to a payment or request.",
@@ -851,6 +862,7 @@ en: {
   "plan.enterprise.f3":"Bot replies tailored to your processes","plan.enterprise.f4":"Highest support priority",
   "plan.enterprise.cta":"Contact us",
   "plan.viber.note":"Viber is +5,700 UAH/mo on any plan. Every other channel is already included.",
+  "plan.viber.addon":"Viber — +5,700 UAH/mo, optional",
   "plan.auto.note":"For hotels and rentals the bot also checks free rooms and books them using the calendar in your dashboard.",
 
   "checkout.hero.kicker":"Checkout","checkout.hero.title":"Choose a plan",

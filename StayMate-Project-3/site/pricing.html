@@ -269,7 +269,17 @@ section{padding:96px 0;}
 .photo-break p{font-size:14.5px; color:rgba(255,255,255,0.75); line-height:1.6;}
 
 /* ---------- pricing ---------- */
-.pricing-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:20px; align-items:stretch;}
+.page-hero{padding:40px 0 28px;border-bottom:0;}
+.pricing-section{padding:24px 0 64px;}
+.pricing-grid{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px; align-items:stretch;}
+.pricing-grid .plan{padding:26px 24px;}
+.pricing-grid .plan.featured{box-shadow:0 8px 32px color-mix(in srgb,var(--accent) 20%,transparent);}
+.pricing-grid .plan.enterprise-strip{grid-column:1/-1;display:grid;grid-template-columns:1fr 1.5fr auto;gap:24px;align-items:center;}
+.enterprise-strip .plan-price{margin-top:8px;}
+.enterprise-strip .plan-desc{min-height:0;}
+.enterprise-strip .plan-list{margin:0;}
+.enterprise-strip .plan-cta{width:auto;min-width:145px;white-space:nowrap;}
+@media(max-width:700px){.page-hero{padding:32px 0 20px;}.pricing-section{padding:18px 0 44px;}.pricing-grid .plan.enterprise-strip{grid-template-columns:1fr;gap:14px;}.enterprise-strip .plan-cta{width:100%;}}
 .plan{background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-m); padding:34px 28px; display:flex; flex-direction:column; transition:transform .3s cubic-bezier(.16,.8,.24,1), box-shadow .3s ease;}
 .plan:hover{transform:translateY(-4px); box-shadow:var(--shadow-soft);}
 .plan.featured{background:var(--surface); color:var(--ink); border:1.5px solid var(--accent); position:relative;}
@@ -282,11 +292,13 @@ section{padding:96px 0;}
 .plan-list{list-style:none; padding:0; margin:26px 0 30px; display:flex; flex-direction:column; gap:12px; flex:1;}
 .plan-list li{font-size:14px; padding-left:22px; position:relative; color:var(--ink-soft); line-height:1.5;}
 .plan-list li::before{content:"✓"; position:absolute; left:0; top:0; color:var(--accent-text); font-size:12px; font-weight:700;}
+.plan-list li.plan-addon{color:var(--accent-text); font-weight:600; border-top:1px dashed var(--line); padding-top:12px;}
+.plan-list li.plan-addon::before{content:"+"; top:12px; font-size:14px;}
 .plan-cta{width:100%; padding:14px; border-radius:100px; border:1px solid var(--line-strong); background:transparent; font-size:14.5px; font-weight:500; color:var(--ink); transition:all .2s ease;}
 .plan-cta:hover{border-color:var(--ink);}
 .plan.featured .plan-cta{background:var(--accent); color:var(--accent-ink); border-color:var(--accent);}
 .plan.featured .plan-cta:hover{opacity:.85;}
-@media (max-width:1180px){.pricing-grid{grid-template-columns:repeat(2,1fr);}}
+@media (max-width:950px){.pricing-grid{grid-template-columns:1fr;max-width:540px;margin:0 auto;}.pricing-grid .plan.enterprise-strip{grid-template-columns:1fr;gap:14px;}}
 @media (max-width:700px){.pricing-grid{grid-template-columns:1fr; max-width:420px; margin:0 auto;}}
 
 /* ---------- payment / checkout ---------- */
@@ -422,7 +434,7 @@ html[data-theme="dark"] .toast{background:var(--accent); color:var(--accent-ink)
   </div>
 </section>
 
-<section>
+<section class="pricing-section">
   <div class="wrap">
     <div class="pricing-grid reveal">
       <div class="plan tilt-3d">
@@ -434,11 +446,12 @@ html[data-theme="dark"] .toast{background:var(--accent); color:var(--accent-ink)
           <li data-i18n="plan.start.f2">До 500 діалогів на місяць</li>
           <li data-i18n="plan.start.f3">Відповіді 24/7 за вашими цінами й умовами</li>
           <li data-i18n="plan.start.f4">Передача складних питань менеджеру</li>
+          <li class="plan-addon" data-i18n="plan.viber.addon">Viber — +5 700 ₴/міс, за бажанням</li>
         </ul>
         <a href="checkout.html?plan=start" class="plan-cta" style="display:block;text-align:center;text-decoration:none;" data-i18n="plan.cta">Обрати</a>
       </div>
       <div class="plan featured tilt-3d">
-        <span class="plan-badge" data-i18n="plan.badge">найчастіше обирають</span>
+        <span class="plan-badge" data-i18n="plan.badge">Рекомендуємо</span>
         <div class="plan-name" data-i18n="plan.pro.name">Профі</div>
         <div class="plan-desc" data-i18n="plan.pro.desc">Для бізнесу з постійним потоком клієнтів</div>
         <div class="plan-price"><b><span data-i18n="plan.pro.price">9999</span> ₴</b><span data-i18n="pricing.period">/ міс</span></div>
@@ -448,6 +461,7 @@ html[data-theme="dark"] .toast{background:var(--accent); color:var(--accent-ink)
           <li data-i18n="plan.pro.f3">Розуміє голосові повідомлення клієнтів</li>
           <li data-i18n="plan.pro.f4">Приймання оплати й заявок, для готелів — бронювання номерів</li>
           <li data-i18n="plan.pro.f5">Завантаження прайсу з файлу Excel чи Word</li>
+          <li class="plan-addon" data-i18n="plan.viber.addon">Viber — +5 700 ₴/міс, за бажанням</li>
         </ul>
         <a href="checkout.html?plan=pro" class="plan-cta" style="display:block;text-align:center;text-decoration:none;" data-i18n="plan.cta">Обрати</a>
       </div>
@@ -460,18 +474,22 @@ html[data-theme="dark"] .toast{background:var(--accent); color:var(--accent-ink)
           <li data-i18n="plan.network.f2">Необмежена кількість діалогів</li>
           <li data-i18n="plan.network.f3">Допомога з налаштуванням кабінету й бота</li>
           <li data-i18n="plan.network.f4">Пріоритетна підтримка</li>
+          <li class="plan-addon" data-i18n="plan.viber.addon">Viber — +5 700 ₴/міс, за бажанням</li>
         </ul>
         <a href="checkout.html?plan=network" class="plan-cta" style="display:block;text-align:center;text-decoration:none;" data-i18n="plan.cta">Обрати</a>
       </div>
-      <div class="plan tilt-3d">
-        <div class="plan-name" data-i18n="plan.enterprise.name">Корпоративний</div>
-        <div class="plan-desc" data-i18n="plan.enterprise.desc">Для великих бізнесів і мереж</div>
-        <div class="plan-price"><b><span data-i18n="plan.enterprise.price">19999</span> ₴</b><span data-i18n="pricing.period">/ міс</span></div>
+      <div class="plan enterprise-strip">
+        <div>
+          <div class="plan-name" data-i18n="plan.enterprise.name">Корпоративний</div>
+          <div class="plan-desc" data-i18n="plan.enterprise.desc">Для великих бізнесів і мереж</div>
+          <div class="plan-price"><b><span data-i18n="plan.enterprise.price">19999</span> ₴</b><span data-i18n="pricing.period">/ міс</span></div>
+        </div>
         <ul class="plan-list">
           <li data-i18n="plan.enterprise.f1">Усе з тарифу «Бізнес»</li>
           <li data-i18n="plan.enterprise.f2">Персональний менеджер</li>
           <li data-i18n="plan.enterprise.f3">Налаштування відповідей бота під ваші процеси</li>
           <li data-i18n="plan.enterprise.f4">Найвищий пріоритет підтримки</li>
+          <li class="plan-addon" data-i18n="plan.viber.addon">Viber — +5 700 ₴/міс, за бажанням</li>
         </ul>
         <a href="contacts.html" class="plan-cta" style="display:block;text-align:center;text-decoration:none;" data-i18n="plan.enterprise.cta">Зв'язатися</a>
       </div>
@@ -583,7 +601,7 @@ uk: {
 
   "pricing.hero.kicker":"Тарифи","pricing.hero.title":"Одна підписка на бізнес",
   "pricing.hero.desc":"Без прихованих відсотків із продажів. Оплата щомісячна, скасувати можна в будь-який момент.",
-  "plan.badge":"найчастіше обирають","pricing.period":"/ міс","plan.cta":"Обрати",
+  "plan.badge":"Рекомендуємо","pricing.period":"/ міс","plan.cta":"Обрати",
   "plan.start.name":"Старт","plan.start.desc":"Для невеликого бізнесу","plan.start.price":"4999",
   "plan.start.f1":"2 канали на вибір: Telegram, Instagram, Messenger або чат на сайті","plan.start.f2":"До 500 діалогів на місяць",
   "plan.start.f3":"Відповіді 24/7 за вашими цінами й умовами","plan.start.f4":"Передача складних питань менеджеру",
@@ -599,6 +617,7 @@ uk: {
   "plan.enterprise.f3":"Налаштування відповідей бота під ваші процеси","plan.enterprise.f4":"Найвищий пріоритет підтримки",
   "plan.enterprise.cta":"Зв'язатися",
   "plan.viber.note":"Viber — +5 700 ₴/міс до будь-якого тарифу. Усі інші канали вже входять у тариф.",
+  "plan.viber.addon":"Viber — +5 700 ₴/міс, за бажанням",
   "plan.auto.note":"Для готелів і квартир подобово бот ще й перевіряє вільні номери та бронює за вашим календарем у кабінеті.",
 
   "checkout.hero.kicker":"Оформлення","checkout.hero.title":"Обрати тариф",
@@ -719,7 +738,7 @@ en: {
 
   "pricing.hero.kicker":"Pricing","pricing.hero.title":"One subscription per business",
   "pricing.hero.desc":"No hidden sales commissions. Billed monthly, cancel anytime.",
-  "plan.badge":"most popular","pricing.period":"/ mo","plan.cta":"Choose",
+  "plan.badge":"Recommended","pricing.period":"/ mo","plan.cta":"Choose",
   "plan.start.name":"Start","plan.start.desc":"For a small business","plan.start.price":"4999",
   "plan.start.f1":"2 channels of your choice: Telegram, Instagram, Messenger or website chat","plan.start.f2":"Up to 500 conversations a month",
   "plan.start.f3":"24/7 replies from your prices and terms","plan.start.f4":"Hands tricky questions to a manager",
@@ -735,6 +754,7 @@ en: {
   "plan.enterprise.f3":"Bot replies tailored to your processes","plan.enterprise.f4":"Highest support priority",
   "plan.enterprise.cta":"Contact us",
   "plan.viber.note":"Viber is +5,700 UAH/mo on any plan. Every other channel is already included.",
+  "plan.viber.addon":"Viber — +5,700 UAH/mo, optional",
   "plan.auto.note":"For hotels and rentals the bot also checks free rooms and books them using the calendar in your dashboard.",
 
   "checkout.hero.kicker":"Checkout","checkout.hero.title":"Choose a plan",
