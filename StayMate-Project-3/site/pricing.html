@@ -292,6 +292,8 @@ section{padding:96px 0;}
 .plan-list{list-style:none; padding:0; margin:26px 0 30px; display:flex; flex-direction:column; gap:12px; flex:1;}
 .plan-list li{font-size:14px; padding-left:22px; position:relative; color:var(--ink-soft); line-height:1.5;}
 .plan-list li::before{content:"✓"; position:absolute; left:0; top:0; color:var(--accent-text); font-size:12px; font-weight:700;}
+.plan-list li.plan-addon{color:var(--accent-text); font-weight:600; border-top:1px dashed var(--line); padding-top:12px;}
+.plan-list li.plan-addon::before{content:"+"; top:12px; font-size:14px;}
 .plan-cta{width:100%; padding:14px; border-radius:100px; border:1px solid var(--line-strong); background:transparent; font-size:14.5px; font-weight:500; color:var(--ink); transition:all .2s ease;}
 .plan-cta:hover{border-color:var(--ink);}
 .plan.featured .plan-cta{background:var(--accent); color:var(--accent-ink); border-color:var(--accent);}
@@ -444,6 +446,7 @@ html[data-theme="dark"] .toast{background:var(--accent); color:var(--accent-ink)
           <li data-i18n="plan.start.f2">До 500 діалогів на місяць</li>
           <li data-i18n="plan.start.f3">Відповіді 24/7 за вашими цінами й умовами</li>
           <li data-i18n="plan.start.f4">Передача складних питань менеджеру</li>
+          <li class="plan-addon" data-i18n="plan.viber.addon">Viber — +5 700 ₴/міс, за бажанням</li>
         </ul>
         <a href="checkout.html?plan=start" class="plan-cta" style="display:block;text-align:center;text-decoration:none;" data-i18n="plan.cta">Обрати</a>
       </div>
@@ -458,6 +461,7 @@ html[data-theme="dark"] .toast{background:var(--accent); color:var(--accent-ink)
           <li data-i18n="plan.pro.f3">Розуміє голосові повідомлення клієнтів</li>
           <li data-i18n="plan.pro.f4">Приймання оплати й заявок, для готелів — бронювання номерів</li>
           <li data-i18n="plan.pro.f5">Завантаження прайсу з файлу Excel чи Word</li>
+          <li class="plan-addon" data-i18n="plan.viber.addon">Viber — +5 700 ₴/міс, за бажанням</li>
         </ul>
         <a href="checkout.html?plan=pro" class="plan-cta" style="display:block;text-align:center;text-decoration:none;" data-i18n="plan.cta">Обрати</a>
       </div>
@@ -470,6 +474,7 @@ html[data-theme="dark"] .toast{background:var(--accent); color:var(--accent-ink)
           <li data-i18n="plan.network.f2">Необмежена кількість діалогів</li>
           <li data-i18n="plan.network.f3">Допомога з налаштуванням кабінету й бота</li>
           <li data-i18n="plan.network.f4">Пріоритетна підтримка</li>
+          <li class="plan-addon" data-i18n="plan.viber.addon">Viber — +5 700 ₴/міс, за бажанням</li>
         </ul>
         <a href="checkout.html?plan=network" class="plan-cta" style="display:block;text-align:center;text-decoration:none;" data-i18n="plan.cta">Обрати</a>
       </div>
@@ -484,6 +489,7 @@ html[data-theme="dark"] .toast{background:var(--accent); color:var(--accent-ink)
           <li data-i18n="plan.enterprise.f2">Персональний менеджер</li>
           <li data-i18n="plan.enterprise.f3">Налаштування відповідей бота під ваші процеси</li>
           <li data-i18n="plan.enterprise.f4">Найвищий пріоритет підтримки</li>
+          <li class="plan-addon" data-i18n="plan.viber.addon">Viber — +5 700 ₴/міс, за бажанням</li>
         </ul>
         <a href="contacts.html" class="plan-cta" style="display:block;text-align:center;text-decoration:none;" data-i18n="plan.enterprise.cta">Зв'язатися</a>
       </div>
@@ -611,6 +617,7 @@ uk: {
   "plan.enterprise.f3":"Налаштування відповідей бота під ваші процеси","plan.enterprise.f4":"Найвищий пріоритет підтримки",
   "plan.enterprise.cta":"Зв'язатися",
   "plan.viber.note":"Viber — +5 700 ₴/міс до будь-якого тарифу. Усі інші канали вже входять у тариф.",
+  "plan.viber.addon":"Viber — +5 700 ₴/міс, за бажанням",
   "plan.auto.note":"Для готелів і квартир подобово бот ще й перевіряє вільні номери та бронює за вашим календарем у кабінеті.",
 
   "checkout.hero.kicker":"Оформлення","checkout.hero.title":"Обрати тариф",
@@ -747,6 +754,7 @@ en: {
   "plan.enterprise.f3":"Bot replies tailored to your processes","plan.enterprise.f4":"Highest support priority",
   "plan.enterprise.cta":"Contact us",
   "plan.viber.note":"Viber is +5,700 UAH/mo on any plan. Every other channel is already included.",
+  "plan.viber.addon":"Viber — +5,700 UAH/mo, optional",
   "plan.auto.note":"For hotels and rentals the bot also checks free rooms and books them using the calendar in your dashboard.",
 
   "checkout.hero.kicker":"Checkout","checkout.hero.title":"Choose a plan",
