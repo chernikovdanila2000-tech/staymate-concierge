@@ -88,6 +88,7 @@ const {
   getPhoneMode,
 } = require('./meta-oauth');
 const { parseCoexistenceEvents, requestBusinessAppSync } = require('./whatsapp-coexistence');
+const { createTokenMaintenanceCycle } = require('./whatsapp-token-maintenance');
 const { createClient } = require('@supabase/supabase-js');
 
 const supabase = createClient(
@@ -151,6 +152,10 @@ const META_APP_ID = process.env.META_APP_ID || '';
 const META_APP_SECRET = META_MESSENGER_APP_SECRET;
 const META_LOGIN_CONFIG_ID_PAGES = process.env.META_LOGIN_CONFIG_ID_PAGES || '';
 const META_LOGIN_CONFIG_ID_WHATSAPP = process.env.META_LOGIN_CONFIG_ID_WHATSAPP || '';
+const WHATSAPP_TOKEN_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
+const runWhatsAppTokenMaintenance = createTokenMaintenanceCycle({
+  supabase, config: {appId:META_APP_ID, appSecret:META_APP_SECRET, graphVersion:META_GRAPH_VERSION},
+});
 
 // Короткоживучий кеш незавершених OAuth-підключень Pages/Instagram: крок 1
 // (обмін коду, список сторінок) і крок 2 (власник обирає сторінку) — два
@@ -657,39 +662,31 @@ async function resolveWhatsAppConnection(phoneNumberId) {
     .from('channels')
     .select('property_id, credentials, connected')
     .eq('channel_type', 'whatsapp')
-    .eq('connected', true)
     .contains('credentials', { phone_number_id: id })
-    .limit(1)
+    .limit(2)
     .maybeSingle();
   if (error) {
-    console.error('[whatsapp] Channel lookup error:', error);
+    console.error('[whatsapp] Channel lookup failed or phone is assigned ambiguously');
+    return null;
+  }
+  if (data) {
+    // Never fall back to another business when a tenant channel is disabled,
+    // has unreadable credentials, or is missing its token.
+    if (!data.connected || !data.credentials) return null;
+    const credentials = decryptCredentialsPartial(data.credentials, 'access_token');
+    const propertyId = String(data.property_id || '').trim();
+    if (!credentials?.access_token || !propertyId || !(await getProperty(propertyId))) return null;
+    return {propertyId, accessToken: String(credentials.access_token), phoneNumberId:id};
   }
 
-  if (data && data.credentials) {
-    data.credentials = decryptCredentialsPartial(data.credentials, 'access_token');
-  }
-
-  if (data && data.credentials && data.credentials.access_token) {
-    let propertyId = String(data.property_id || '').trim();
-    if (!propertyId || !(await getProperty(propertyId))) return null;
-    return {
-      propertyId,
-      accessToken: String(data.credentials.access_token),
-      phoneNumberId: id,
-    };
-  }
-
+  // Legacy single-tenant configuration may be used only with an explicit
+  // property AND matching phone ID. Never infer a hotel from other channels.
   if (META_WHATSAPP_ACCESS_TOKEN && META_WHATSAPP_PHONE_NUMBER_ID &&
-      String(META_WHATSAPP_PHONE_NUMBER_ID) === id) {
-    let propertyId = String(META_WHATSAPP_PROPERTY_ID ||
-      META_MESSENGER_PROPERTY_ID || PROPERTY_ID || '').trim();
-    if (!propertyId || !(await getProperty(propertyId))) {
-      propertyId = await resolveMessengerPropertyId('');
-    }
-    if (!propertyId) return null;
-    return { propertyId, accessToken: META_WHATSAPP_ACCESS_TOKEN, phoneNumberId: id };
+      String(META_WHATSAPP_PHONE_NUMBER_ID) === id && META_WHATSAPP_PROPERTY_ID) {
+    const propertyId = String(META_WHATSAPP_PROPERTY_ID).trim();
+    if (!propertyId || !(await getProperty(propertyId))) return null;
+    return {propertyId, accessToken:META_WHATSAPP_ACCESS_TOKEN, phoneNumberId:id};
   }
-
   return null;
 }
 
@@ -763,20 +760,21 @@ async function sendReplyThroughChannel(propertyId, channel, chatId, text) {
   }
 
   if (channel === 'whatsapp') {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('channels')
       .select('credentials, connected')
       .eq('property_id', propertyId)
       .eq('channel_type', 'whatsapp')
       .maybeSingle();
+    if (error) throw new Error('Не вдалося завантажити WhatsApp канал.');
     let accessToken = null;
     let phoneNumberId = null;
     if (data && data.connected && data.credentials) {
       const creds = decryptCredentialsPartial(data.credentials, 'access_token');
       accessToken = creds.access_token || null;
       phoneNumberId = creds.phone_number_id || null;
-    }
-    if (!accessToken || !phoneNumberId) {
+    } else if (!data && META_WHATSAPP_PROPERTY_ID &&
+        String(propertyId) === String(META_WHATSAPP_PROPERTY_ID).trim()) {
       accessToken = META_WHATSAPP_ACCESS_TOKEN || null;
       phoneNumberId = META_WHATSAPP_PHONE_NUMBER_ID || null;
     }
@@ -4609,7 +4607,7 @@ const server =
 
              const stored = encryptCredentialsPartial({
                phone_number_id: String(chosen.id),
-              waba_id: String(wabaId), onboarding_mode: onboardingMode, access_token: accessToken,
+              waba_id: String(wabaId), onboarding_mode: onboardingMode, token_source: 'embedded_signup', access_token: accessToken,
             }, 'access_token');
             const { error } = await supabase
               .from('channels')
@@ -4942,6 +4940,10 @@ server.listen(
         console.error('[monobank] payment check cycle failed:', error.message);
       });
     }, MONOBANK_CHECK_INTERVAL_MS);
+
+    // Run off the request path; a failed Meta/DB check must not block service.
+    setTimeout(runWhatsAppTokenMaintenance, 30000).unref?.();
+    setInterval(runWhatsAppTokenMaintenance, WHATSAPP_TOKEN_CHECK_INTERVAL_MS).unref?.();
 
     console.log(
       '[messenger] Configured:',
