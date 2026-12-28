@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const {
   isValidMetaSdkRedirectUri,
   exchangeCodeForToken,
+  exchangeEmbeddedSignupCodeForToken,
   exchangeForLongLivedToken,
   listPages,
   getPageInstagramAccount,
@@ -39,6 +40,24 @@ test('exchangeCodeForToken calls oauth/access_token with an empty redirect_uri b
   assert.equal(url.searchParams.get('client_secret'), 'secret1');
   assert.equal(url.searchParams.get('code'), 'abc');
   assert.equal(url.searchParams.get('redirect_uri'), '');
+});
+
+test('Embedded Signup exchanges a business token with exactly the three documented parameters', async () => {
+  const fetchImpl = fakeFetch([{ body: { access_token: 'business-token', token_type: 'bearer' } }]);
+  const result = await exchangeEmbeddedSignupCodeForToken({
+    code: 'abc', appId: 'app1', appSecret: 'secret1', fetchImpl,
+    redirectUri: 'https://staticxx.facebook.com/example',
+  });
+  assert.equal(result.accessToken, 'business-token');
+  assert.equal(fakeFetch.calls.length, 1);
+  const call = fakeFetch.calls[0];
+  assert.equal(call.options.method, 'GET');
+  const url = new URL(call.url);
+  assert.equal(url.pathname, '/v24.0/oauth/access_token');
+  assert.deepEqual(Object.fromEntries(url.searchParams), {
+    client_id: 'app1', client_secret: 'secret1', code: 'abc',
+  });
+  assert.equal(url.searchParams.has('redirect_uri'), false);
 });
 
 test('exchangeForLongLivedToken uses grant_type=fb_exchange_token', async () => {

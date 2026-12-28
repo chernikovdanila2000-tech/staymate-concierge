@@ -2817,10 +2817,10 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
     });
   });
 
-  function fbLoginWithConfig(configId, extras = {}) {
+  function fbLoginWithConfig(configId, extras = {}, { requireRedirectUri = true } = {}) {
     return new Promise((resolve, reject) => {
-      // FB.login uses an SDK-generated, per-attempt redirect URI. The actual
-      // value must be sent with the authorization code; redirect_uri='' fails.
+      // Facebook Pages/Instagram need the SDK-generated redirect URI.
+      // WhatsApp Embedded Signup's documented business-token exchange does not.
       const nativeOpen = window.open;
       let oauthRedirectUri = '';
       const captureMetaPopup = function(url, ...args) {
@@ -2836,17 +2836,17 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
       const restoreOpen = () => {
         if (window.open === captureMetaPopup) window.open = nativeOpen;
       };
-      window.open = captureMetaPopup;
+      if (requireRedirectUri) window.open = captureMetaPopup;
       try {
         window.FB.login((response) => {
           restoreOpen();
           const code = response.authResponse && response.authResponse.code;
           if (!code) { reject(new Error(t('ch.meta.cancelled', getLang()))); return; }
-          if (!oauthRedirectUri) {
+          if (requireRedirectUri && !oauthRedirectUri) {
             reject(new Error('Meta не повернула адресу авторизації. Спробуйте ще раз у браузері Safari або Chrome.'));
             return;
           }
-          resolve({ code, redirectUri: oauthRedirectUri });
+          resolve(requireRedirectUri ? { code, redirectUri: oauthRedirectUri } : { code });
         }, { config_id: configId, response_type: 'code', override_default_response_type: true, extras });
       } catch (e) {
         restoreOpen();
@@ -2943,12 +2943,11 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
       window.addEventListener('message', onMessage);
 
       let code;
-      let redirectUri;
       try {
         const extras = mode === 'coexistence'
           ? { setup: {}, featureType: 'whatsapp_business_app_onboarding', sessionInfoVersion: '3' }
           : { setup: {}, sessionInfoVersion: '3' };
-        ({ code, redirectUri } = await fbLoginWithConfig(config.whatsappConfigId, extras));
+        ({ code } = await fbLoginWithConfig(config.whatsappConfigId, extras, { requireRedirectUri: false }));
       } finally {
         window.removeEventListener('message', onMessage);
       }
@@ -2963,7 +2962,6 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
         body: JSON.stringify({
           propertyId: currentProperty.property_id,
           code,
-          redirectUri,
           wabaId: sessionInfo.waba_id,
           phoneNumberId: sessionInfo.phone_number_id || null,
           onboardingMode: mode,

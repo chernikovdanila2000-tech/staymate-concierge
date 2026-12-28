@@ -77,6 +77,7 @@ const {
 const {
   isValidMetaSdkRedirectUri,
   exchangeCodeForToken: exchangeMetaCodeForToken,
+  exchangeEmbeddedSignupCodeForToken,
   exchangeForLongLivedToken: exchangeMetaLongLivedToken,
   listPages: listMetaPages,
   getPageInstagramAccount,
@@ -4542,7 +4543,7 @@ const server =
             return sendJson(res, 400, { error: 'Некоректний JSON.' }, corsHeaders);
           }
 
-          const { propertyId, code, redirectUri, wabaId, phoneNumberId, onboardingMode, coexistenceEvent } = parsed;
+          const { propertyId, code, wabaId, phoneNumberId, onboardingMode, coexistenceEvent } = parsed;
           if (!propertyId || !code || !/^[0-9]{5,30}$/.test(String(wabaId || ''))
               || !['standard', 'coexistence'].includes(onboardingMode)) {
             return sendJson(res, 400, { error: 'Invalid WhatsApp Embedded Signup details.' }, corsHeaders);
@@ -4561,19 +4562,13 @@ const server =
             return sendJson(res, 500, { error: 'Meta OAuth не налаштовано на сервері (META_APP_ID).' }, corsHeaders);
           }
 
-          if (!isValidMetaSdkRedirectUri(redirectUri)) {
-            return sendJson(res, 400, { error: 'Meta OAuth redirect_uri missing or invalid. Restart the Meta connection.' }, corsHeaders);
-          }
-
           try {
-            // WhatsApp Embedded Signup returns a Business Integration System User
-            // access token directly. fb_exchange_token is only for user tokens
-            // and can invalidate the WhatsApp onboarding flow.
-            const { accessToken } = await exchangeMetaCodeForToken({
+            // WhatsApp Embedded Signup returns a business token directly.
+            // Neither an SDK redirect URI nor a user-token exchange belongs here.
+            const { accessToken } = await exchangeEmbeddedSignupCodeForToken({
               code,
               appId: META_APP_ID,
               appSecret: META_APP_SECRET,
-              redirectUri,
               graphVersion: META_GRAPH_VERSION,
             });
 

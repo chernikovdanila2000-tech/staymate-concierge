@@ -38,7 +38,10 @@ test('Instagram, Messenger, WhatsApp launch Meta login within the original click
         init() {},
         login(callback, options) {
           const redirect = 'https://staticxx.facebook.com/x/connect/xd_arbiter/?version=46#cb=demo&domain=stayai.online&origin=https%3A%2F%2Fstayai.online%2Ftest&relation=opener';
-          window.open('https://www.facebook.com/v24.0/dialog/oauth?redirect_uri=' + encodeURIComponent(redirect), 'fb_login');
+          // Simulate an SDK that does not expose a popup URL for Embedded Signup.
+          if (options.config_id !== 'whatsapp-test-config') {
+            window.open('https://www.facebook.com/v24.0/dialog/oauth?redirect_uri=' + encodeURIComponent(redirect), 'fb_login');
+          }
           window.__metaCalls.push({
             configId: options.config_id,
             duringClick: window.__insideNativeClickEvent,
@@ -102,8 +105,11 @@ test('Instagram, Messenger, WhatsApp launch Meta login within the original click
   expect(oauthRequests[3]).toMatchObject({
     onboardingMode: 'coexistence', coexistenceEvent: true, phoneNumberId: null, wabaId: 'demo-waba',
   });
-  for (const item of oauthRequests) {
-    expect(item.code).toBe('demo-oauth-code');
+  for (const item of oauthRequests) expect(item.code).toBe('demo-oauth-code');
+  for (const item of oauthRequests.slice(0, 2)) {
     expect(item.redirectUri).toBe('https://staticxx.facebook.com/x/connect/xd_arbiter/?version=46#cb=demo&domain=stayai.online&origin=https%3A%2F%2Fstayai.online%2Ftest&relation=opener');
+  }
+  for (const item of oauthRequests.slice(2)) {
+    expect(item).not.toHaveProperty('redirectUri');
   }
 });

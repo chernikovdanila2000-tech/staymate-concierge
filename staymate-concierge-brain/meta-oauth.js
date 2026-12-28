@@ -50,6 +50,19 @@ async function exchangeCodeForToken({ code, appId, appSecret, redirectUri = '', 
   return { accessToken: data.access_token, expiresIn: data.expires_in };
 }
 
+/** Exchange a WhatsApp Embedded Signup code directly for its business token.
+ * Meta's Tech Provider onboarding API expects only client_id, client_secret and
+ * code; the JS SDK's transient redirect URI is not part of this exchange.
+ */
+async function exchangeEmbeddedSignupCodeForToken({ code, appId, appSecret, graphVersion, fetchImpl }) {
+  const data = await graphCall('GET', 'oauth/access_token', {
+    params: { client_id: appId, client_secret: appSecret, code },
+    graphVersion,
+    fetchImpl,
+  });
+  return { accessToken: data.access_token, expiresIn: data.expires_in };
+}
+
 /** Короткоживучий токен → довгоживучий (~60 днів). */
 async function exchangeForLongLivedToken({ shortLivedToken, appId, appSecret, graphVersion, fetchImpl }) {
   const data = await graphCall('GET', 'oauth/access_token', {
@@ -154,6 +167,7 @@ function isValidMetaSdkRedirectUri(value) {
 module.exports = {
   isValidMetaSdkRedirectUri,
   exchangeCodeForToken,
+  exchangeEmbeddedSignupCodeForToken,
   exchangeForLongLivedToken,
   listPages,
   getPageInstagramAccount,
