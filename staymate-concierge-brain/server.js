@@ -2039,7 +2039,9 @@ const server =
               }
               const admitted=await admitDemo({req,visitorId,sessionId,kind:'voice',supabase});
               if(admitted.status!==200) return rejectAdmission(res,sendJson,corsHeaders,admitted);
-              const text=await transcribeAudio({audio,mediaType:'audio/wav',filename:'onboarding-voice.wav',language,durationSeconds});
+              // A demo-only multilingual hint keeps recognition on the spoken language,
+              // independent of the browser locale. An explicit user choice takes priority.
+              const text=await transcribeAudio({audio,mediaType:'audio/wav',filename:'onboarding-voice.wav',language,durationSeconds,demo:true});
               return sendJson(res,200,{text,remaining:admitted.remaining,voiceRemaining:admitted.voiceRemaining},corsHeaders);
             } catch {
               console.error('[onboarding-voice] Processing failed');
