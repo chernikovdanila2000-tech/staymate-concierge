@@ -27,6 +27,28 @@ test.describe('AI onboarding — onboard.html chat', () => {
     await expect(page.locator('.ob-fixed-plan a[href="pricing.html"]')).toBeVisible();
   });
 
+  test('public demo shows lifetime remainder, keeps visitor identity after reload and stops at quota', async ({ page }) => {
+    const ids = [];
+    await page.route('**/api/onboarding-chat', async route => {
+      ids.push(route.request().postDataJSON());
+      return route.fulfill({ status: ids.length===1?200:429, contentType:'application/json',body:JSON.stringify(ids.length===1?
+        {reply:'Привіт!',remaining:1}:{error:'Безкоштовний ліміт демочату вичерпано.',remaining:0,reason:'visitor_lifetime'})});
+    });
+    await page.goto('/onboard.html');
+    await page.fill('#obInput','Привіт');
+    await page.click('#obSend');
+    await expect(page.locator('[role=status]')).toContainText('1 із 5');
+    await page.reload();
+    await page.fill('#obInput','Питання');
+    await page.click('#obSend');
+    await expect(page.locator('.ob-msg.ai').last()).toContainText('Безкоштовний ліміт');
+    expect(ids[0].visitorId).toHaveLength(48);
+    expect(ids[0].visitorId).toEqual(ids[1].visitorId);
+    await expect(page.locator('#obInput')).toBeDisabled();
+    await expect(page.locator('#obMic')).toBeDisabled();
+    await expect(page.locator('.ob-fixed-plan a[href="cabinet/"]')).toBeVisible();
+  });
+
   // Headless Chromium has no microphone: stand in for getUserMedia and
   // MediaRecorder so the page's own record/stop/upload flow runs as-is.
   function fakeRecorderScript({ speech }) {
@@ -35,6 +57,15 @@ test.describe('AI onboarding — onboard.html chat', () => {
         configurable: true,
         value: { getUserMedia: async () => ({ getTracks: () => [{ stop() {} }] }) },
       });
+      window.AudioContext=class {
+        async decodeAudioData(){return {duration:1};}
+        async close(){}
+      };
+      window.OfflineAudioContext=class {
+        constructor(_channels,samples){this.samples=samples;this.destination={};}
+        createBufferSource(){return {connect(){},start(){}};}
+        async startRendering(){return {getChannelData:()=>new Float32Array(this.samples)};}
+      };
       window.MediaRecorder = class {
         constructor() { this.state = 'inactive'; this.mimeType = 'audio/webm'; this.listeners = {}; }
         addEventListener(type, fn) { (this.listeners[type] = this.listeners[type] || []).push(fn); }
@@ -102,6 +133,8 @@ test.describe('AI onboarding — onboard.html chat', () => {
     expect(calls.voice).toHaveLength(1);
     // No language is forced — the server detects it from the recording.
     expect(calls.voice[0]).not.toContain('name="language"');
+    expect(calls.voice[0]).toContain('name="visitorId"');
+    expect(calls.voice[0]).toContain('name="sessionId"');
     expect(calls.chat).toBe(0);
     await expect(page.locator('.ob-msg.user')).toHaveCount(0);
 

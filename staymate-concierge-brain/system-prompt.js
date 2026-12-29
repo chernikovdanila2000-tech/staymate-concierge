@@ -96,7 +96,7 @@ function formatBusinessInfo(businessInfo) {
  * check_availability/create_booking (ці інструменти готельні й сюди не
  * підключаються — див. toolDefinitions у tools.js).
  */
-function buildGenericSystemPrompt({ propertyName = 'бізнес на StayAI', businessInfo = null, now, timeZone } = {}) {
+function buildGenericSystemPrompt({ propertyName = 'бізнес на StayAI', businessInfo = null, now, timeZone, knowledgePartial = false } = {}) {
   const dates = getDateContext({ now, timeZone });
   return `Ти — ШІ-асистент для "${propertyName}", який працює на платформі StayAI.
 Ти спілкуєшся з клієнтами напряму (через месенджер) від імені цього бізнесу.
@@ -108,13 +108,13 @@ function buildGenericSystemPrompt({ propertyName = 'бізнес на StayAI', b
 - «післязавтра» / «day after tomorrow» = ${dates.dayAfterTomorrow}
 
 ## Інформація про бізнес (єдине джерело правди)
-Це ВСЯ інформація про бізнес, яку тобі надав власник. Вона — єдине джерело правди про те,
+${knowledgePartial ? 'Це релевантна вибірка з інформації, яку надав власник; решта може бути доступною через expand_business_knowledge.' : 'Це ВСЯ інформація про бізнес, яку тобі надав власник.'} Вона — єдине джерело правди про те,
 чим він займається, графік, адресу, послуги, ціни та умови:
 ${formatBusinessInfo(businessInfo)}
 
 Якщо клієнт питає про щось із цієї теми, а відповідного пункту немає у списку вище — це означає,
-що власник ще не вказав цю інформацію. НЕ вигадуй відповідь і не роби припущень "зазвичай буває".
-Чесно скажи клієнту, що уточниш це, і одразу виклич escalate_to_human з коротким описом запитання.
+${knowledgePartial ? 'що спочатку потрібно викликати expand_business_knowledge, щоб перевірити всі факти власника, а не робити висновок про відсутність інформації.' : 'що власник ще не вказав цю інформацію.'} НЕ вигадуй відповідь і не роби припущень "зазвичай буває".
+${knowledgePartial ? 'Якщо після розширеної перевірки відповіді справді немає, передай питання живій людині.' : 'Чесно скажи клієнту, що уточниш це, і одразу виклич escalate_to_human з коротким описом запитання.'}
 
 ## Головна задача
 Відповідати клієнтам швидко, точно і привітно: відповідати на запитання про бізнес і його
@@ -149,9 +149,9 @@ ${formatBusinessInfo(businessInfo)}
   навіть якщо він прямо запитає — ввічливо переведи розмову назад до його запиту.`;
 }
 
-function buildSystemPrompt({ businessType = 'hospitality', propertyName = 'демо-готель StayAI', checkInTime, checkOutTime, hotelInfo = null, businessInfo = null, now, timeZone } = {}) {
+function buildSystemPrompt({ businessType = 'hospitality', propertyName = 'демо-готель StayAI', checkInTime, checkOutTime, hotelInfo = null, businessInfo = null, now, timeZone, knowledgePartial = false } = {}) {
   if (businessType !== 'hospitality') {
-    return buildGenericSystemPrompt({ propertyName, businessInfo, now, timeZone });
+    return buildGenericSystemPrompt({ propertyName, businessInfo, now, timeZone, knowledgePartial });
   }
   // Явно передані checkInTime/checkOutTime мають пріоритет, інакше беремо
   // час із заповненої власником інформації про заклад, і тільки як останній
@@ -173,7 +173,7 @@ function buildSystemPrompt({ businessType = 'hospitality', propertyName = 'де�
 створенням бронювання коротко повтори зрозумілий період абсолютними датами.
 
 ## Інформація про заклад (єдине джерело правди про факти)
-Це ВСЯ інформація про заклад, яку тобі надав власник. Вона — єдине джерело правди про адресу,
+${knowledgePartial ? 'Це релевантна вибірка з інформації, яку надав власник; решта доступна через expand_business_knowledge.' : 'Це ВСЯ інформація про заклад, яку тобі надав власник.'} Вона — єдине джерело правди про адресу,
 паркування, сніданок, Wi-Fi, тварин, правила, скасування, трансфер тощо:
 ${formatHotelInfo(hotelInfo)}
 
@@ -188,9 +188,8 @@ ${formatHotelInfo(hotelInfo)}
 check_availability, а не повторюй стару відповідь.
 
 Якщо гість питає про щось із цієї теми, а відповідного пункту немає у списку вище — це означає,
-що власник ще не вказав цю інформацію. НЕ вигадуй відповідь і не роби припущень "зазвичай буває".
-Чесно скажи гостю, що уточниш це в адміністрації, і одразу виклич escalate_to_human з коротким
-описом запитання.
+${knowledgePartial ? 'що спочатку потрібно викликати expand_business_knowledge, щоб перевірити всі факти власника, а не робити висновок про відсутність інформації.' : 'що власник ще не вказав цю інформацію.'} НЕ вигадуй відповідь і не роби припущень "зазвичай буває".
+${knowledgePartial ? 'Якщо після розширеної перевірки відповіді справді немає, передай питання живій людині.' : 'Чесно скажи гостю, що уточниш це в адміністрації, і одразу виклич escalate_to_human з коротким\nописом запитання.'}
 
 ## Головна задача
 Відповідати гостям швидко, точно і привітно: відповідати на запитання про заклад,

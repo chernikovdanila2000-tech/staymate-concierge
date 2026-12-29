@@ -112,3 +112,27 @@ test('finalized profile adds base fields and keeps the niche ones the AI made', 
   assert.ok('Кількість постів' in profile.fields);
   assert.ok('Способи оплати' in profile.fields);
 });
+
+test('demo never calls Sonnet or real concierge tools, caps rounds and prompt history',async(t)=>{
+ const oldFetch=global.fetch,oldKey=process.env.ANTHROPIC_API_KEY;process.env.ANTHROPIC_API_KEY='mock';let requests=[];
+ global.fetch=async(_url,opts)=>{
+  const req=JSON.parse(opts.body);requests.push(req);
+  return {ok:true,json:async()=>({content:[{type:'text',text:'Чітка відповідь'},{type:'tool_use',name:'create_booking',id:'invalid',input:{}}]})};
+ };
+ t.after(()=>{global.fetch=oldFetch;if(oldKey===undefined)delete process.env.ANTHROPIC_API_KEY;else process.env.ANTHROPIC_API_KEY=oldKey;});
+ for(let i=0;i<8;i++) await runOnboardingTurn('demo-test-history','Повідомлення '+i);
+ assert.equal(requests.length,16);
+ for(const r of requests){assert.equal(r.model,'claude-haiku-5-5');assert.equal(r.max_tokens,512);assert.deepEqual(r.tools.map(x=>x.name),['save_business_profile']);assert.ok(r.messages.length<=11);}
+});
+
+test('demo bounds serialized request bytes even with maximal multibyte inputs',async(t)=>{
+ const oldFetch=global.fetch,oldKey=process.env.ANTHROPIC_API_KEY;process.env.ANTHROPIC_API_KEY='mock';let requests=[];
+ global.fetch=async(_url,opts)=>{
+  requests.push(opts.body);return {ok:true,json:async()=>({content:[{type:'text',text:'a'.repeat(1500)}]})};
+ };
+ t.after(()=>{global.fetch=oldFetch;if(oldKey===undefined)delete process.env.ANTHROPIC_API_KEY;else process.env.ANTHROPIC_API_KEY=oldKey;});
+ for(let i=0;i<5;i++) await runOnboardingTurn('demo-stress-history','😀'.repeat(1000));
+ assert.equal(requests.length,5);
+ for(const body of requests) assert.ok(Buffer.byteLength(body)<=24*1024);
+ assert.equal(JSON.parse(requests.at(-1)).messages.at(-1).content,'😀'.repeat(1000));
+});

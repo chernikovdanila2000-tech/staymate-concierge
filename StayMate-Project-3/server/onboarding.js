@@ -12,8 +12,12 @@ const { toApiMessages } = require('./message-alternation');
 const { normalizeBusinessType, buildFields } = require('./business-profile');
 
 const ANTHROPIC_API_URL = 'https://api.anthropic.com/v1/messages';
-const MODEL = 'claude-sonnet-5';
-const MAX_TOOL_ROUNDS = 5;
+const { HAIKU:MODEL, estimateUsage } = require('./model-routing');
+const MAX_TOOL_ROUNDS = 2;
+const MAX_DEMO_REQUEST_BYTES = 24 * 1024;
+const MAX_HISTORY_REPLY_CHARS = 1600;
+const MAX_HISTORY_MESSAGES = 8;
+const MAX_SESSIONS = 3000;
 
 // Проста розмова-інтерв'ю рідко триває довше кількох хвилин; 30 хв дає
 // власнику бізнесу час відволіктись і повернутись, не тримаючи стан вічно.
@@ -23,6 +27,8 @@ const sessions = new Map(); // sessionId -> { history, profile, expiresAt }
 function getOrCreateSession(sessionId) {
   const existing = sessions.get(sessionId);
   if (existing && existing.expiresAt > Date.now()) return existing;
+  for (const [key,value] of sessions) if(value.expiresAt <= Date.now()) sessions.delete(key);
+  if(sessions.size >= MAX_SESSIONS) throw new Error('Demo session capacity reached');
   const fresh = { history: [], profile: {}, expiresAt: Date.now() + SESSION_TTL_MS };
   sessions.set(sessionId, fresh);
   return fresh;
@@ -132,28 +138,30 @@ async function callOnboardingClaude(messages) {
     throw new Error('ANTHROPIC_API_KEY не встановлено в змінних середовища.');
   }
 
+  const payload = {model:MODEL,max_tokens:512,thinking:{type:'disabled'},
+    system:buildOnboardingSystemPrompt(),tools:ONBOARDING_TOOL_DEFINITIONS,messages:[...messages]};
+  let body=JSON.stringify(payload);
+  // Remove only complete oldest history turns, never the newest user message
+  // or the tool-use/result pair belonging to the current request.
+  while(Buffer.byteLength(body)>MAX_DEMO_REQUEST_BYTES && payload.messages.length>1 &&
+    payload.messages[0].role==='user'&&typeof payload.messages[0].content==='string'&&
+    payload.messages[1].role==='assistant'&&typeof payload.messages[1].content==='string'){
+    payload.messages.splice(0,2);body=JSON.stringify(payload);
+  }
+  if(Buffer.byteLength(body)>MAX_DEMO_REQUEST_BYTES) throw new Error('Demo context exceeds budget');
   const response = await fetch(ANTHROPIC_API_URL, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-api-key': apiKey,
-      'anthropic-version': '2023-06-01',
-    },
-    body: JSON.stringify({
-      model: MODEL,
-      max_tokens: 1024,
-      system: buildOnboardingSystemPrompt(),
-      tools: ONBOARDING_TOOL_DEFINITIONS,
-      messages,
-    }),
+    method:'POST',headers:{'Content-Type':'application/json','x-api-key':apiKey,'anthropic-version':'2023-06-01'},
+    body,
   });
 
   if (!response.ok) {
-    const errText = await response.text();
-    throw new Error(`Anthropic API помилка ${response.status}: ${errText}`);
+    throw new Error('Demo model request failed: ' + response.status);
   }
 
-  return response.json();
+  const result=await response.json();
+  const usage=estimateUsage(MODEL,result.usage);
+  if(usage) console.info('[ai-usage]', JSON.stringify({...usage,channel:'demo',reason:'public_demo'}));
+  return result;
 }
 
 /**
@@ -164,11 +172,21 @@ async function callOnboardingClaude(messages) {
 function createOnboardingTools(session) {
   function saveBusinessProfile(input) {
     const { fields, ...rest } = input || {};
-    Object.assign(session.profile, rest);
-    const savedKeys = Object.keys(rest);
+    const safe=(k,v)=>!['__proto__','prototype','constructor','proposedPriceUah','priceProposal'].includes(k)&&k.length<=80&&
+      (typeof v==='boolean'||typeof v==='string'&&v.length<=500);
+    const savedKeys=[];
+    for(const [k,v] of Object.entries(rest)){
+      if(safe(k,v)&& (Object.hasOwn(session.profile,k)||Object.keys(session.profile).length<30)){
+        session.profile[k]=v;savedKeys.push(k);
+      }
+    }
     if (fields && typeof fields === 'object') {
-      session.profile.fields = { ...(session.profile.fields || {}), ...fields };
-      savedKeys.push(...Object.keys(fields));
+      session.profile.fields ||= {};
+      for(const [k,v] of Object.entries(fields)){
+        if(safe(k,v)&&typeof v==='string'&&(Object.hasOwn(session.profile.fields,k)||Object.keys(session.profile.fields).length<30)){
+          session.profile.fields[k]=v;savedKeys.push(k);
+        }
+      }
     }
     return { ok: true, saved_fields: savedKeys };
   }
@@ -189,10 +207,17 @@ function createOnboardingTools(session) {
 async function runOnboardingTurn(sessionId, userMessage) {
   const session = getOrCreateSession(sessionId);
   session.expiresAt = Date.now() + SESSION_TTL_MS;
-  session.history.push({ role: 'user', content: userMessage });
+  if(session.busy) throw new Error('Demo session already busy');
+  session.busy=true;
+  try {
 
   const toolImplementations = createOnboardingTools(session);
-  let messages = session.history;
+  let messages = [...session.history,{ role:'user',content:userMessage }];
+  const finish=()=>{
+    const replyText=replyParts.join('\n\n') || 'Спробуйте уточнити питання або натисніть «Підключити StayAI». ';
+    session.history=[...session.history,{role:'user',content:userMessage},{role:'assistant',content:replyText.slice(0,MAX_HISTORY_REPLY_CHARS)}].slice(-MAX_HISTORY_MESSAGES);
+    return {replyText,profile:{...session.profile}};
+  };
   // The model usually asks its next question in the SAME response where it
   // calls save_business_profile; keeping only the final round's text threw
   // that question away and showed just a filler like "Чекаю на відповідь".
@@ -201,24 +226,21 @@ async function runOnboardingTurn(sessionId, userMessage) {
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
     const data = await callOnboardingClaude(toApiMessages(messages));
 
-    const toolUseBlocks = data.content.filter(b => b.type === 'tool_use');
-    const textBlocks = data.content.filter(b => b.type === 'text');
+    const toolUseBlocks = (data.content || []).filter(b => b.type === 'tool_use');
+    const textBlocks = (data.content || []).filter(b => b.type === 'text');
     for (const block of textBlocks) {
       if (block.text && block.text.trim()) replyParts.push(block.text.trim());
     }
 
     if (toolUseBlocks.length === 0) {
-      const replyText = replyParts.join('\n\n');
-      messages.push({ role: 'assistant', content: data.content });
-      session.history = messages;
-      return { replyText, profile: { ...session.profile } };
+      return finish();
     }
 
     messages.push({ role: 'assistant', content: data.content });
 
     const toolResults = [];
     for (const block of toolUseBlocks) {
-      const impl = toolImplementations[block.name];
+      const impl = Object.hasOwn(toolImplementations,block.name)?toolImplementations[block.name]:null;
       let resultPayload;
       try {
         resultPayload = impl ? await impl(block.input) : { error: `Невідомий інструмент: ${block.name}` };
@@ -235,8 +257,8 @@ async function runOnboardingTurn(sessionId, userMessage) {
     messages.push({ role: 'user', content: toolResults });
   }
 
-  session.history = messages;
-  throw new Error('Перевищено ліміт викликів інструментів за один хід розмови.');
+  return finish();
+  } finally { session.busy=false; }
 }
 
 module.exports = {
