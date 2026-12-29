@@ -2,7 +2,7 @@ const { test, expect } = require('@playwright/test');
 const { installBackendMock } = require('../helpers/mockBackend');
 
 test.describe('AI onboarding — onboard.html chat', () => {
-  test('the chat only consults: it shows the reply and never a price card or account hand-off', async ({ page }) => {
+  test('the chat consults without premature conversion or an AI-generated price card', async ({ page }) => {
     await page.route('**/api/onboarding-chat', (route) =>
       route.fulfill({
         status: 200,
@@ -22,7 +22,7 @@ test.describe('AI onboarding — onboard.html chat', () => {
     await page.click('#obSend');
 
     await expect(page.locator('.ob-msg.ai').last()).toContainText('Instagram і Telegram');
-    await expect(page.locator('.ob-price-card')).toHaveCount(0);
+    await expect(page.locator('.ob-price-card,.ob-conversion-card')).toHaveCount(0);
     await expect(page.locator('.ob-fixed-plan a[href="cabinet/"]')).toBeVisible();
     await expect(page.locator('.ob-fixed-plan a[href="pricing.html"]')).toBeVisible();
   });
@@ -47,6 +47,61 @@ test.describe('AI onboarding — onboard.html chat', () => {
     await expect(page.locator('#obInput')).toBeDisabled();
     await expect(page.locator('#obMic')).toBeDisabled();
     await expect(page.locator('.ob-fixed-plan a[href="cabinet/"]')).toBeVisible();
+    await expect(page.getByRole('link',{name:'Обрати тариф'})).toHaveAttribute('href','pricing.html');
+    await expect(page.locator('.ob-body > :last-child')).toHaveAttribute('id','obConversionCard');
+  });
+
+  test('after the fifth AI reply a prominent mobile CTA appears; reload uses no API and binds completion to the visitor', async ({ page }) => {
+    await page.setViewportSize({width:375,height:667});
+    let calls=0;
+    await page.route('**/api/onboarding-chat',route=>{
+      calls++;
+      return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({reply:'Відповідь '+calls,remaining:5-calls,voiceRemaining:3})});
+    });
+    await page.goto('/onboard.html');
+    for(let i=1;i<=5;i++) {
+      await page.fill('#obInput','Запит '+i);
+      await page.click('#obSend');
+      await expect(page.locator('.ob-msg.ai').last()).toHaveText('Відповідь '+i);
+      if(i<5) await expect(page.locator('#obConversionCard')).toHaveCount(0);
+    }
+    const card=page.locator('#obConversionCard');
+    await expect(card).toBeVisible();
+    await expect(card).toBeInViewport();
+    await expect(card.locator('xpath=preceding-sibling::*[1]')).toHaveText('Відповідь 5');
+    await expect(card.getByRole('link',{name:'Обрати тариф'})).toHaveAttribute('href','pricing.html');
+    await expect(card.getByRole('link',{name:'Обрати тариф'})).toBeInViewport();
+    await expect(card.getByRole('link',{name:'Підключити StayAI'})).toHaveAttribute('href','cabinet/');
+    expect(await card.getByRole('link',{name:'Обрати тариф'}).evaluate(el=>el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+    for(const control of ['#obInput','#obMic','#obSend']) await expect(page.locator(control)).toBeDisabled();
+    expect(calls).toBe(5);
+    expect(new URL(page.url()).pathname).toBe('/onboard.html');
+    await page.reload();
+    await expect(card).toBeVisible();
+    await expect(page.locator('#obInput')).toBeDisabled();
+    await expect(page.locator('#obMic')).toBeDisabled();
+    await expect(page.locator('#obSend')).toBeDisabled();
+    await expect(page.locator('[role=status]')).toContainText('0 із 5');
+    expect(calls).toBe(5);
+    // A different server identity must not inherit the previous browser's UX flag.
+    await page.evaluate(()=>localStorage.setItem('stayai_demo_visitor_v1','abcdefghijklmno1234567890'));
+    await page.reload();
+    await expect(card).toHaveCount(0);
+    await expect(page.locator('#obInput')).toBeEnabled();
+    await expect(page.locator('#obMic')).toBeEnabled();
+    expect(calls).toBe(5);
+  });
+
+  test('temporary network limits do not persist or display a conversion card', async ({page})=>{
+    await page.route('**/api/onboarding-chat',route=>route.fulfill({status:429,contentType:'application/json',body:JSON.stringify({error:'Спробуйте за хвилину.',reason:'network_minute',remaining:4,voiceRemaining:3})}));
+    await page.goto('/onboard.html');
+    await page.fill('#obInput','Привіт');await page.click('#obSend');
+    await expect(page.locator('.ob-msg.ai').last()).toContainText('Спробуйте за хвилину.');
+    await expect(page.locator('#obConversionCard')).toHaveCount(0);
+    await expect(page.locator('#obInput')).toBeEnabled();
+    await page.reload();
+    await expect(page.locator('#obConversionCard')).toHaveCount(0);
+    await expect(page.locator('#obInput')).toBeEnabled();
   });
 
   // Headless Chromium has no microphone: stand in for getUserMedia and
@@ -171,6 +226,28 @@ test.describe('AI onboarding — onboard.html chat', () => {
     expect(await page.evaluate((f) => window.__qaSpeech !== f, first)).toBe(true);
     await page.evaluate(() => window.__qaSpeak([['двадцять машин', false]]));
     await expect(page.locator('#obInput')).toHaveValue('у мене СТО двадцять машин');
+  });
+
+  test('voice-only limit leaves text available; actual visitor exhaustion via voice shows conversion',async({page})=>{
+    await page.addInitScript(fakeRecorderScript({speech:'none'}),{speech:'none'});
+    let calls=0;
+    await page.route('**/api/onboarding-voice',route=>{
+      calls++;
+      return route.fulfill({status:429,contentType:'application/json',body:JSON.stringify({error:'Вичерпано ліміт.',reason:calls===1?'voice_lifetime':'visitor_lifetime',remaining:calls===1?2:0,voiceRemaining:0})});
+    });
+    await page.goto('/onboard.html');
+    await page.click('#obMic');await page.click('#obMic');
+    await expect(page.locator('.ob-msg.ai').last()).toContainText('Вичерпано ліміт.');
+    await expect(page.locator('#obMic')).toBeDisabled();
+    await expect(page.locator('#obInput')).toBeEnabled();
+    await expect(page.locator('#obConversionCard')).toHaveCount(0);
+    await page.reload();
+    await page.click('#obMic');await page.click('#obMic');
+    await expect(page.locator('#obConversionCard')).toBeVisible();
+    await expect(page.locator('#obInput')).toBeDisabled();
+    await page.reload();
+    await expect(page.locator('#obConversionCard')).toBeVisible();
+    expect(calls).toBe(2);
   });
 
   test('mic: if the server transcription fails, the live draft is kept instead of being lost', async ({ page }) => {
