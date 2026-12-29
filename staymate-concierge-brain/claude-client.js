@@ -10,6 +10,7 @@ const { getToolDefinitions, createTools } = require('./tools');
 const { getHotelInfo } = require('./hotel-info');
 const { getBusinessInfo } = require('./business-info');
 const { toApiMessages } = require('./message-alternation');
+const { selectTenantKnowledge, EXPAND_KNOWLEDGE_TOOL, EXPAND_KNOWLEDGE_DEFINITION } = require('./tenant-knowledge');
 
 const ANTHROPIC_API_URL = 'https://api.anthropic.com/v1/messages';
 const { SONNET, HAIKU, chooseModel, estimateUsage, stripOldThinking, reasoningHandoffReason, ADVANCED_REASONING_TOOL, ADVANCED_REASONING_DEFINITION, HAIKU_ROUTING_PROMPT } = require('./model-routing');
@@ -18,7 +19,7 @@ const INITIAL_MAX_TOKENS = 4096;
 const RETRY_MAX_TOKENS = 8192;
 const EMPTY_REPLY_FALLBACK = 'Вибачте, зараз не можу підготувати відповідь. Спробуйте, будь ласка, ще раз або зверніться до адміністратора.'; // запобіжник від нескінченного циклу викликів інструментів
 
-async function callClaude(messages, { propertyName, businessType, hotelInfo, businessInfo, model = SONNET, routingEnabled = false, reason = 'legacy', channel }, maxTokens = INITIAL_MAX_TOKENS) {
+async function callClaude(messages, { propertyName, businessType, hotelInfo, businessInfo, model = SONNET, routingEnabled = false, reason = 'legacy', channel, knowledgePartial = false }, maxTokens = INITIAL_MAX_TOKENS) {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) {
     throw new Error('ANTHROPIC_API_KEY не встановлено в змінних середовища.');
@@ -36,8 +37,10 @@ async function callClaude(messages, { propertyName, businessType, hotelInfo, bus
       max_tokens: maxTokens,
       ...(model === HAIKU ? { thinking: { type: 'disabled' } } : {}),
       ...(routingEnabled ? { cache_control: { type: 'ephemeral' } } : {}),
-      system: buildSystemPrompt({ propertyName, businessType, hotelInfo, businessInfo }) + (model===HAIKU ? HAIKU_ROUTING_PROMPT : ''),
-      tools: model===HAIKU ? [...getToolDefinitions(businessType),ADVANCED_REASONING_DEFINITION] : getToolDefinitions(businessType),
+      system: buildSystemPrompt({propertyName,businessType,hotelInfo,businessInfo,knowledgePartial}) +
+        (model===HAIKU ? HAIKU_ROUTING_PROMPT : '') +
+        (knowledgePartial ? '\nВибірка може бути неповною. Перш ніж заперечувати доступність, називати неповні умови, передавати запит людині або вирішувати суперечність з інших даних, виклич expand_business_knowledge. Якщо маєш сумнів у повноті, розширюй пошук. Не згадуй цей внутрішній інструмент у відповіді.' : ''),
+      tools: [...getToolDefinitions(businessType), ...(model===HAIKU?[ADVANCED_REASONING_DEFINITION]:[]), ...(knowledgePartial?[EXPAND_KNOWLEDGE_DEFINITION]:[])],
       messages,
     }),
   });
@@ -49,7 +52,7 @@ async function callClaude(messages, { propertyName, businessType, hotelInfo, bus
 
   const result = await response.json();
   const usage = estimateUsage(model, result.usage);
-  if (usage) console.info('[ai-usage]', JSON.stringify({ ...usage, reason, channel:['telegram','viber','whatsapp','instagram','messenger','website','test','phone'].includes(channel)?channel:'other' }));
+  if (usage) console.info('[ai-usage]', JSON.stringify({ ...usage, reason, knowledge:knowledgePartial?'partial':'full', channel:['telegram','viber','whatsapp','instagram','messenger','website','test','phone'].includes(channel)?channel:'other' }));
   return result;
 }
 
@@ -79,6 +82,20 @@ async function runConciergeTurn(conversationHistory, property) {
   let messages = [...conversationHistory];
   const routingEnabled = process.env.STAYAI_MODEL_ROUTING === 'true';
   let { model, reason } = chooseModel(messages, { enabled: routingEnabled });
+  let knowledge=selectTenantKnowledge({hotelInfo,businessInfo,businessType,history:messages,
+    enabled:routingEnabled&&process.env.STAYAI_KNOWLEDGE_RETRIEVAL!=='false'});
+  if(knowledge.mode==='partial') console.info('[knowledge-selection]',JSON.stringify({
+    mode:'partial',source_bytes:knowledge.totalBytes,selected_bytes:knowledge.selectedBytes
+  }));
+  function expandKnowledge(){
+    if(knowledge.mode!=='partial')return;
+    knowledge=selectTenantKnowledge({hotelInfo,businessInfo,businessType,history:messages,enabled:false});
+  }
+  async function request(apiMessages,maxTokens=INITIAL_MAX_TOKENS){
+    return callClaude(apiMessages,{propertyName,businessType,hotelInfo:knowledge.hotelInfo,
+      businessInfo:knowledge.businessInfo,model,routingEnabled,reason,channel,
+      knowledgePartial:knowledge.mode==='partial'},maxTokens);
+  }
   // Prior completed turns may contain model-specific signatures. Keep all tool pairs;
   // remove only old thinking blocks before starting the new model's turn.
   let apiHistory = routingEnabled ? stripOldThinking(messages) : messages;
@@ -87,13 +104,13 @@ async function runConciergeTurn(conversationHistory, property) {
     let apiMessages = toApiMessages(routingEnabled ? [...apiHistory, ...messages.slice(currentTurnStart)] : messages);
     let data;
     try {
-      data = await callClaude(apiMessages, { propertyName, businessType, hotelInfo, businessInfo, model, routingEnabled, reason, channel });
+      data = await request(apiMessages);
     } catch (err) {
       // Do not replay a request after a tool was executed. Only fall back on initial
       // Haiku request errors that indicate unavailable or incompatible model.
       if (model !== HAIKU || round !== 0 || !/Anthropic API .* (400|403|404):/.test(String(err.message))) throw err;
-      model = SONNET; reason = 'haiku_unavailable';
-      data = await callClaude(apiMessages, { propertyName, businessType, hotelInfo, businessInfo, model, routingEnabled, reason, channel });
+      expandKnowledge();model = SONNET; reason = 'haiku_unavailable';
+      data = await request(apiMessages);
     }
 
     let blocks = Array.isArray(data.content) ? data.content : [];
@@ -105,11 +122,24 @@ async function runConciergeTurn(conversationHistory, property) {
     // Retry once with a larger budget, without saving the incomplete turn.
     if (toolUseBlocks.length === 0 && textBlocks.length === 0 && data.stop_reason === 'max_tokens') {
       console.warn('[concierge] Claude exhausted output tokens before producing guest-visible content; retrying.');
-      if (model === HAIKU && round === 0) { model = SONNET; reason = 'haiku_empty'; }
-      data = await callClaude(apiMessages, { propertyName, businessType, hotelInfo, businessInfo, model, routingEnabled, reason, channel }, RETRY_MAX_TOKENS);
+      if (model === HAIKU && round === 0) { expandKnowledge();model = SONNET; reason = 'haiku_empty'; }
+      data = await request(apiMessages,RETRY_MAX_TOKENS);
       blocks = Array.isArray(data.content) ? data.content : [];
       toolUseBlocks = blocks.filter(b => b && b.type === 'tool_use');
       textBlocks = blocks.filter(b => b && b.type === 'text' && typeof b.text === 'string' && b.text.trim());
+    }
+
+    // A partial excerpt is never sufficient for a consequential action
+    // or declaration that facts are missing. Expand before the advanced
+    // model/human handoff; discard the proposal rather than executing it.
+    // At most one full-context expansion in a turn.
+    if(knowledge.mode==='partial' && toolUseBlocks.some(b=>b.name===EXPAND_KNOWLEDGE_TOOL ||
+      b.name===ADVANCED_REASONING_TOOL || b.name==='escalate_to_human' || b.name==='create_booking')){
+      expandKnowledge();
+      data=await request(apiMessages);
+      blocks=Array.isArray(data.content)?data.content:[];
+      toolUseBlocks=blocks.filter(b=>b&&b.type==='tool_use');
+      textBlocks=blocks.filter(b=>b&&b.type==='text'&&typeof b.text==='string'&&b.text.trim());
     }
 
     // Haiku requests the stronger model only when the full message/history
@@ -118,14 +148,14 @@ async function runConciergeTurn(conversationHistory, property) {
     // read-only tool results, and never persist private routing tool calls.
     const handoffReason=model===HAIKU && reasoningHandoffReason(toolUseBlocks);
     if(handoffReason) {
-      model = SONNET; reason = handoffReason;
-      data = await callClaude(apiMessages, { propertyName, businessType, hotelInfo, businessInfo, model, routingEnabled, reason, channel });
+      expandKnowledge();model = SONNET; reason = handoffReason;
+      data = await request(apiMessages);
       blocks = Array.isArray(data.content) ? data.content : [];
       toolUseBlocks = blocks.filter(b => b && b.type === 'tool_use');
       textBlocks = blocks.filter(b => b && b.type === 'text' && typeof b.text === 'string' && b.text.trim());
     }
 
-    if(toolUseBlocks.some(b=>b.name===ADVANCED_REASONING_TOOL)){
+    if(toolUseBlocks.some(b=>b.name===ADVANCED_REASONING_TOOL||b.name===EXPAND_KNOWLEDGE_TOOL)){
       // Sonnet is not given this tool. A malformed response must never
       // persist the internal tool request or execute anything in that response.
       messages.push({role:'assistant',content:EMPTY_REPLY_FALLBACK});
@@ -150,7 +180,7 @@ async function runConciergeTurn(conversationHistory, property) {
 
     const toolResults = [];
     for (const block of toolUseBlocks) {
-      const impl = block.name!==ADVANCED_REASONING_TOOL && Object.hasOwn(toolImplementations,block.name) ? toolImplementations[block.name] : null;
+      const impl = block.name!==ADVANCED_REASONING_TOOL && block.name!==EXPAND_KNOWLEDGE_TOOL && Object.hasOwn(toolImplementations,block.name) ? toolImplementations[block.name] : null;
       let resultPayload;
       try {
         resultPayload = impl ? await impl(block.input) : { error: `Невідомий інструмент: ${block.name}` };
