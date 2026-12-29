@@ -111,10 +111,20 @@ a{color:inherit;}
   const API_BASE_URL = 'https://staymate-concierge-production.up.railway.app';
   const SESSION_KEY = 'stayai_onboarding_session';
 
+  const VISITOR_KEY = 'stayai_demo_visitor_v1';
+  function randomId() {
+    return Array.from(crypto.getRandomValues(new Uint8Array(24)), b => b.toString(16).padStart(2,'0')).join('');
+  }
+  let visitorId;
+  try {
+    visitorId = localStorage.getItem(VISITOR_KEY) || randomId();
+    localStorage.setItem(VISITOR_KEY, visitorId);
+  } catch(e) { visitorId = undefined; } // older/blocked storage uses network fallback
+
   let sessionId = null;
   try { sessionId = sessionStorage.getItem(SESSION_KEY); } catch (e) {}
   if (!sessionId) {
-    sessionId = 'ob' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+    sessionId = randomId();
     try { sessionStorage.setItem(SESSION_KEY, sessionId); } catch (e) {}
   }
 
@@ -133,14 +143,32 @@ a{color:inherit;}
   }
 
 
-  function setBusy(busy) {
-    sendBtn.disabled = busy;
-    input.disabled = busy;
+  let busy = false;
+  let exhausted = false;
+  let voiceExhausted = false;
+  const quotaHint = document.createElement('span');
+  quotaHint.setAttribute('role','status');
+  quotaHint.textContent = 'Демочат: 5 повідомлень на день, до 3 з них можна надиктувати голосом.';
+  const plan = document.querySelector('.ob-fixed-plan');
+  plan.prepend(quotaHint, document.createElement('br'));
+
+  function setBusy(value) {
+    busy = value;
+    sendBtn.disabled = busy || exhausted;
+    input.disabled = busy || exhausted;
+    micBtn.disabled = busy || exhausted || voiceExhausted;
+  }
+  function applyQuota(data) {
+    if (!data || !Number.isInteger(data.remaining)) return;
+    quotaHint.textContent = 'Доступно сьогодні: ' + data.remaining + ' із 5 повідомлень' + (Number.isInteger(data.voiceRemaining) ? ', голосовий ввід: '+data.voiceRemaining+' із 3.' : '.');
+    exhausted = data.remaining === 0;
+    if(data.reason === 'voice_day' || data.voiceRemaining === 0) voiceExhausted = true;
+    setBusy(busy);
   }
 
   function send(text) {
     text = (text || '').trim();
-    if (!text) return;
+    if (!text || busy || exhausted || isRecording()) return;
     input.value = '';
     addMessage('user', text);
     setBusy(true);
@@ -149,15 +177,16 @@ a{color:inherit;}
     fetch(API_BASE_URL + '/api/onboarding-chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sessionId, message: text }),
+      body: JSON.stringify({ sessionId, visitorId, message: text }),
     })
       .then((res) => res.json())
       .then((data) => {
         pending.remove();
         setBusy(false);
+        applyQuota(data);
         if (data && data.reply) addMessage('ai', data.reply);
         if (!data || !data.reply) {
-          addMessage('ai', 'Вибачте, сталася технічна помилка. Спробуйте, будь ласка, ще раз.');
+          addMessage('ai', data?.error || 'Вибачте, сталася технічна помилка. Спробуйте, будь ласка, ще раз.');
         }
       })
       .catch(() => {
@@ -178,6 +207,7 @@ a{color:inherit;}
   // людина може виправити його й сама натискає "надіслати".
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
   let mediaRecorder = null;
+  let recordingTimer;
   let audioChunks = [];
   let draftRec = null;
   let dictationBase = '';
@@ -253,23 +283,59 @@ a{color:inherit;}
     }
   }
 
-  function transcribe(blob) {
+  async function demoWav(blob) {
+    // Use the browser's existing audio decoder/resampler, not untrusted
+    // duration metadata. Render at 16kHz mono into a bounded PCM buffer.
+    const Context=window.AudioContext||window.webkitAudioContext;
+    const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+    if(!Context||!Offline) throw new Error('Audio conversion unavailable');
+    const ctx=new Context();
+    let decoded;
+    try { decoded=await ctx.decodeAudioData(await blob.arrayBuffer()); }
+    finally { if(ctx.close) await ctx.close().catch(()=>{}); }
+    const samples=Math.min(480000,Math.floor(decoded.duration*16000));
+    if(!samples) throw new Error('Empty audio');
+    const render=new Offline(1,samples,16000);
+    const source=render.createBufferSource();
+    source.buffer=decoded;source.connect(render.destination);source.start(0);
+    const rendered=await render.startRendering();
+    const pcm=rendered.getChannelData(0);
+    const data=new ArrayBuffer(44+pcm.length*2),view=new DataView(data);
+    const str=(at,text)=>{for(let i=0;i<text.length;i++)view.setUint8(at+i,text.charCodeAt(i));};
+    str(0,'RIFF');view.setUint32(4,data.byteLength-8,true);str(8,'WAVE');str(12,'fmt ');
+    view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,1,true);
+    view.setUint32(24,16000,true);view.setUint32(28,32000,true);
+    view.setUint16(32,2,true);view.setUint16(34,16,true);str(36,'data');
+    view.setUint32(40,pcm.length*2,true);
+    for(let i=0;i<pcm.length;i++){const v=Math.max(-1,Math.min(1,pcm[i]));view.setInt16(44+i*2,v<0?v*32768:v*32767,true);}
+    return new Blob([data],{type:'audio/wav'});
+  }
+
+  async function transcribe(blob) {
     setBusy(true);
     micBtn.disabled = true;
     const pending = addMessage('pending', 'Розпізнаю голос…');
     const form = new FormData();
-    form.append('audio', blob, 'voice.webm');
+    try { form.append('audio', await demoWav(blob), 'voice.wav'); } catch {
+      pending.remove();setBusy(false);
+      addMessage('ai','Не вдалося підготувати запис. Напишіть повідомлення текстом або спробуйте ще раз.');
+      return;
+    }
+    if(visitorId) form.append('visitorId',visitorId);
+    form.append('sessionId',sessionId);
     const finish = () => {
       pending.remove();
       setBusy(false);
-      micBtn.disabled = false;
       input.focus();
       input.setSelectionRange(input.value.length, input.value.length);
     };
     fetch(API_BASE_URL + '/api/onboarding-voice', { method: 'POST', body: form })
       .then((res) => res.json())
       .then((data) => {
-        if (data && data.text) {
+        applyQuota(data);
+        if (data && data.reason) {
+          addMessage('ai',data.error);
+        } else if (data && data.text) {
           showInInput(data.text);
         } else if (input.value.trim() === dictationBase) {
           // Nothing usable from the draft either — tell the person.
@@ -286,6 +352,7 @@ a{color:inherit;}
   }
 
   function startDictation() {
+    if(busy || exhausted || voiceExhausted) return;
     navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => {
       audioChunks = [];
       dictationBase = input.value.trim();
@@ -293,6 +360,7 @@ a{color:inherit;}
       mediaRecorder = new MediaRecorder(stream);
       mediaRecorder.addEventListener('dataavailable', (e) => { if (e.data.size) audioChunks.push(e.data); });
       mediaRecorder.addEventListener('stop', () => {
+        clearTimeout(recordingTimer);
         stream.getTracks().forEach((t) => t.stop());
         stopDraft();
         micBtn.classList.remove('rec');
@@ -301,6 +369,7 @@ a{color:inherit;}
         transcribe(blob);
       });
       mediaRecorder.start();
+      recordingTimer = setTimeout(() => { if(isRecording()) mediaRecorder.stop(); },30000);
       micBtn.classList.add('rec');
       startDraft();
     }).catch(() => {
