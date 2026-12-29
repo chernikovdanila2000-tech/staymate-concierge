@@ -17,6 +17,10 @@ const DEFAULT_ENDPOINT = 'https://api.openai.com/v1/audio/transcriptions';
 const DEFAULT_MODEL = 'gpt-4o-mini-transcribe';
 const CLOUDFLARE_MODEL = '@cf/openai/whisper-large-v3-turbo';
 const CLOUDFLARE_BASE_URL = 'https://api.cloudflare.com/client/v4/accounts';
+// ASR prompts are context, not an instruction-following LLM. In Auto mode,
+// avoid language-specific prose that can bias the output into that language.
+// Proper nouns written as naturally used in Ukraine aim to preserve spelling.
+const DEMO_ASR_CONTEXT = 'StayAI, Київ, Україна, Instagram, Telegram, WhatsApp, Viber. Transcribe the spoken words in their original language; do not translate.';
 const SUPPORTED_MEDIA_TYPES = new Set([
   'audio/aac', 'audio/flac', 'audio/m4a', 'audio/mpeg', 'audio/mp4',
   'audio/ogg', 'audio/opus', 'audio/wav', 'audio/webm',
@@ -99,6 +103,7 @@ async function transcribeAudio({
   filename,
   language,
   durationSeconds,
+  demo = false,
   endpoint = process.env.TRANSCRIPTION_API_URL || DEFAULT_ENDPOINT,
   apiKey = process.env.TRANSCRIPTION_API_KEY || '',
   model = process.env.TRANSCRIPTION_MODEL || DEFAULT_MODEL,
@@ -146,6 +151,7 @@ async function transcribeAudio({
       body: JSON.stringify({
         audio: audio.toString('base64'), task: 'transcribe',
         ...(language ? { language: String(language).slice(0, 12) } : {}),
+        ...(demo ? { vad_filter: true, initial_prompt: DEMO_ASR_CONTEXT } : {}),
       }),
     };
   } else {
@@ -154,6 +160,7 @@ async function transcribeAudio({
     form.append('model', String(model));
     form.append('response_format', 'json');
     if (language) form.append('language', String(language).slice(0, 12));
+    if (demo) form.append('prompt', DEMO_ASR_CONTEXT);
     requestOptions = { method: 'POST', headers: { Authorization: 'Bearer ' + apiKey }, body: form };
   }
 
