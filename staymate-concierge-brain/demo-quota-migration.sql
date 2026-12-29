@@ -40,7 +40,7 @@ BEGIN
   SELECT COALESCE(MAX(used),0) INTO v_net_min FROM public.stayai_demo_quota_buckets
     WHERE bucket_type='network_minute' AND bucket_key=p_network_key AND window_start=v_min;
   v_retry := GREATEST(1,CEIL(EXTRACT(EPOCH FROM (v_day+interval '1 day'-v_now)))::integer);
-  IF v_visitor >= 10 THEN v_reason := 'visitor_day';
+  IF v_visitor >= 5 THEN v_reason := 'visitor_day';
   ELSIF p_kind='voice' AND v_voice >= 3 THEN v_reason := 'voice_day';
   ELSIF v_net_day >= 60 THEN v_reason := 'network_day';
   ELSIF v_net_min >= 6 THEN
@@ -48,15 +48,21 @@ BEGIN
     v_retry := GREATEST(1,CEIL(EXTRACT(EPOCH FROM (v_min+interval '1 minute'-v_now)))::integer);
   END IF;
   IF v_reason IS NOT NULL THEN
-    RETURN jsonb_build_object('allowed',false,'remaining',GREATEST(0,10-v_visitor),'reason',v_reason,'retry_after',v_retry);
+    RETURN jsonb_build_object('allowed',false,'remaining',GREATEST(0,5-v_visitor),'voice_remaining',GREATEST(0,3-v_voice),'reason',v_reason,'retry_after',v_retry);
   END IF;
   INSERT INTO public.stayai_demo_quota_buckets AS b(bucket_type,bucket_key,window_start,used) VALUES
-    ('visitor_day',p_visitor_key,v_day,1),('network_day',p_network_key,v_day,1),('network_minute',p_network_key,v_min,1)
+    ('network_day',p_network_key,v_day,1),('network_minute',p_network_key,v_min,1)
     ON CONFLICT(bucket_type,bucket_key,window_start) DO UPDATE SET used=b.used+1;
   IF p_kind='voice' THEN
     INSERT INTO public.stayai_demo_quota_buckets AS b(bucket_type,bucket_key,window_start,used)
       VALUES('voice_day',p_visitor_key,v_day,1)
       ON CONFLICT(bucket_type,bucket_key,window_start) DO UPDATE SET used=b.used+1;
+    v_voice := v_voice + 1;
+  ELSE
+    INSERT INTO public.stayai_demo_quota_buckets AS b(bucket_type,bucket_key,window_start,used)
+      VALUES('visitor_day',p_visitor_key,v_day,1)
+      ON CONFLICT(bucket_type,bucket_key,window_start) DO UPDATE SET used=b.used+1;
+    v_visitor := v_visitor + 1;
   END IF;
   -- Bounded, opportunistic cleanup of old HMAC counters. Persist only the
   -- 48-hour lookback, and never lock cleanup in the latency-critical path.
@@ -64,7 +70,7 @@ BEGIN
     DELETE FROM public.stayai_demo_quota_buckets WHERE ctid IN
       (SELECT ctid FROM public.stayai_demo_quota_buckets WHERE window_start<v_day-interval '2 days' LIMIT 500);
   END IF;
-  RETURN jsonb_build_object('allowed',true,'remaining',9-v_visitor);
+  RETURN jsonb_build_object('allowed',true,'remaining',5-v_visitor,'voice_remaining',3-v_voice);
 END $$;
 REVOKE ALL ON FUNCTION public.stayai_consume_demo_quota(text,text,text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.stayai_consume_demo_quota(text,text,text) TO service_role;

@@ -45,7 +45,7 @@ const { getHistory, saveHistory } = require('./conversations');
 const { isConversationTakenOver, resolveConversationEscalations } = require('./takeover');
 const { MAX_AUDIO_BYTES, transcribeAudio } = require('./transcription');
 const { runOnboardingTurn } = require('./onboarding');
-const { MAX_TEXT_BYTES, MAX_VOICE_BYTES, MAX_VOICE_BODY_BYTES, UNAVAILABLE, admitDemo, rejectAdmission, readBoundedBody } = require('./demo-quota');
+const { MAX_TEXT_BYTES, MAX_VOICE_BYTES, MAX_VOICE_BODY_BYTES, UNAVAILABLE, validateDemoWav, admitDemo, rejectAdmission, readBoundedBody } = require('./demo-quota');
 const { suggestBusinessSetup } = require('./business-profile');
 const {
   verifyMonobankToken,
@@ -1943,7 +1943,7 @@ const server =
           const admitted = await admitDemo({ req, visitorId:parsed.visitorId, sessionId:parsed.sessionId, kind:'text', supabase });
           if (admitted.status !== 200) return rejectAdmission(res,sendJson,corsHeaders,admitted);
           const { replyText, profile } = await runOnboardingTurn(admitted.sessionKey, parsed.message.trim());
-          return sendJson(res, 200, { reply:replyText, profile, remaining:admitted.remaining }, corsHeaders);
+          return sendJson(res, 200, { reply:replyText, profile, remaining:admitted.remaining,voiceRemaining:admitted.voiceRemaining }, corsHeaders);
         }).catch(error => {
           console.error('[onboarding-chat] Request failed');
           if (!res.headersSent) sendJson(res,error.status || 503,{error:error.status===413?'Повідомлення занадто довге.':UNAVAILABLE},corsHeaders);
@@ -2032,13 +2032,15 @@ const server =
             if(res.headersSent) return;
             try {
               if(invalid) return sendJson(res,413,{error:'Аудіо завелике або формат запиту некоректний (максимум 1 МБ).'},corsHeaders);
-              if(!sawFile||!fileChunks.length||!mediaType.startsWith('audio/') && mediaType!=='video/webm' && mediaType!=='video/mp4') {
-                return sendJson(res,400,{error:'Потрібний аудіозапис.'},corsHeaders);
+              const audio=Buffer.concat(fileChunks);
+              const durationSeconds=validateDemoWav(audio);
+              if(!sawFile||durationSeconds===null) {
+                return sendJson(res,400,{error:'Потрібен аудіозапис до 30 секунд. Оновіть сторінку демочату і спробуйте знову.'},corsHeaders);
               }
               const admitted=await admitDemo({req,visitorId,sessionId,kind:'voice',supabase});
               if(admitted.status!==200) return rejectAdmission(res,sendJson,corsHeaders,admitted);
-              const text=await transcribeAudio({audio:Buffer.concat(fileChunks),mediaType,filename:'onboarding-voice.webm',language});
-              return sendJson(res,200,{text,remaining:admitted.remaining},corsHeaders);
+              const text=await transcribeAudio({audio,mediaType:'audio/wav',filename:'onboarding-voice.wav',language,durationSeconds});
+              return sendJson(res,200,{text,remaining:admitted.remaining,voiceRemaining:admitted.voiceRemaining},corsHeaders);
             } catch {
               console.error('[onboarding-voice] Processing failed');
               if(!res.headersSent) sendJson(res,503,{error:UNAVAILABLE},corsHeaders);

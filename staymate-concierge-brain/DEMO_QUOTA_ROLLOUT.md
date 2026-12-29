@@ -5,10 +5,11 @@ Active Railway backend root: staymate-concierge-brain. The site lives in StayMat
 
 ## Behavior
 - Only /api/onboarding-chat and /api/onboarding-voice have the public demo quota:
-  10 total requests per visitor per UTC day, max 3 voice transcriptions, 60
+  5 chat messages per visitor per UTC day, max 3 independent voice transcriptions, 60
   per source network/day, 6 per network/minute. No global shared dollar cap.
-  A voice transcription followed by "send" counts twice because both services
-  incur cost. Local storage ID is independent of per-tab session ID. Old
+  Voice dictation does not consume a chat message until it is sent. Both
+  chat replies and dictations count toward the combined network cap. The
+  server denies further voice once the five chat messages are exhausted. Local storage ID is independent of per-tab session ID. Old
   browser builds without the ID use one independent fallback bucket per network.
   Shared NAT and VPN users share the source-network abuse ceiling; rotating
   networks can still evade anonymous quotas. No quota is absolute without
@@ -21,11 +22,14 @@ Active Railway backend root: staymate-concierge-brain. The site lives in StayMat
   must be service_role. Database failures reject demo requests before paid
   provider calls; authenticated customers' widget flow is untouched.
 - Text inputs max 2000 chars, JSON body max 16 KiB. Voice multipart is capped
-  at 1 MiB audio plus 16 KiB envelope. The browser auto-stops recordings after
-  30 seconds (not a cryptographic guarantee of uploaded audio duration; server
-  byte cap remains the enforced upload limit). Text output max 512 tokens,
-  max 2 provider rounds per turn; recent 4 complete text turns are retained
-  for context. The only tool updates temporary demo profile in memory.
+  at canonical mono 16kHz PCM WAV 30 seconds (960,044 bytes) plus 16 KiB
+  envelope. The browser auto-stops after 30 seconds and converts with the
+  browser decoder/resampler. The server validates byte-exact WAV structure
+  and duration before STT; old cached clients must refresh for dictation. Text output max 512 tokens,
+  max 2 provider rounds per turn; recent 4 complete turns are retained
+  and further trimmed as needed to ensure the serialized model request is
+  no more than 24 KiB. No paid count/classifier call. Token count is provider
+  dependent, so 24 KiB is a hard request-size limit rather than exact tokens. The only tool updates temporary demo profile in memory.
 - The public consultant always uses Haiku 5.5; no fallback to Sonnet.
   Tenant routing governs only paid concierge turns via existing flag
   STAYAI_MODEL_ROUTING=true: Haiku begins every turn, reads context and answers when it can do so

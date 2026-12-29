@@ -14,6 +14,8 @@ const { normalizeBusinessType, buildFields } = require('./business-profile');
 const ANTHROPIC_API_URL = 'https://api.anthropic.com/v1/messages';
 const { HAIKU:MODEL, estimateUsage } = require('./model-routing');
 const MAX_TOOL_ROUNDS = 2;
+const MAX_DEMO_REQUEST_BYTES = 24 * 1024;
+const MAX_HISTORY_REPLY_CHARS = 1600;
 const MAX_HISTORY_MESSAGES = 8;
 const MAX_SESSIONS = 3000;
 
@@ -136,21 +138,20 @@ async function callOnboardingClaude(messages) {
     throw new Error('ANTHROPIC_API_KEY не встановлено в змінних середовища.');
   }
 
+  const payload = {model:MODEL,max_tokens:512,thinking:{type:'disabled'},
+    system:buildOnboardingSystemPrompt(),tools:ONBOARDING_TOOL_DEFINITIONS,messages:[...messages]};
+  let body=JSON.stringify(payload);
+  // Remove only complete oldest history turns, never the newest user message
+  // or the tool-use/result pair belonging to the current request.
+  while(Buffer.byteLength(body)>MAX_DEMO_REQUEST_BYTES && payload.messages.length>1 &&
+    payload.messages[0].role==='user'&&typeof payload.messages[0].content==='string'&&
+    payload.messages[1].role==='assistant'&&typeof payload.messages[1].content==='string'){
+    payload.messages.splice(0,2);body=JSON.stringify(payload);
+  }
+  if(Buffer.byteLength(body)>MAX_DEMO_REQUEST_BYTES) throw new Error('Demo context exceeds budget');
   const response = await fetch(ANTHROPIC_API_URL, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-api-key': apiKey,
-      'anthropic-version': '2023-06-01',
-    },
-    body: JSON.stringify({
-      model: MODEL,
-      max_tokens: 512,
-      thinking: { type:'disabled' },
-      system: buildOnboardingSystemPrompt(),
-      tools: ONBOARDING_TOOL_DEFINITIONS,
-      messages,
-    }),
+    method:'POST',headers:{'Content-Type':'application/json','x-api-key':apiKey,'anthropic-version':'2023-06-01'},
+    body,
   });
 
   if (!response.ok) {
@@ -214,7 +215,7 @@ async function runOnboardingTurn(sessionId, userMessage) {
   let messages = [...session.history,{ role:'user',content:userMessage }];
   const finish=()=>{
     const replyText=replyParts.join('\n\n') || 'Спробуйте уточнити питання або натисніть «Підключити StayAI». ';
-    session.history=[...session.history,{role:'user',content:userMessage},{role:'assistant',content:replyText}].slice(-MAX_HISTORY_MESSAGES);
+    session.history=[...session.history,{role:'user',content:userMessage},{role:'assistant',content:replyText.slice(0,MAX_HISTORY_REPLY_CHARS)}].slice(-MAX_HISTORY_MESSAGES);
     return {replyText,profile:{...session.profile}};
   };
   // The model usually asks its next question in the SAME response where it

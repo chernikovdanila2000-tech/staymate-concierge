@@ -4,7 +4,9 @@ const crypto = require('node:crypto');
 const net = require('node:net');
 
 const MAX_TEXT_BYTES = 16 * 1024;
-const MAX_VOICE_BYTES = 1024 * 1024;
+const MAX_VOICE_SECONDS = 30;
+const PCM_SAMPLE_RATE = 16000;
+const MAX_VOICE_BYTES = 44 + PCM_SAMPLE_RATE * 2 * MAX_VOICE_SECONDS;
 const MAX_VOICE_BODY_BYTES = MAX_VOICE_BYTES + 16 * 1024;
 const ID = /^[a-zA-Z0-9_-]{12,96}$/;
 const QUOTA_ERROR = 'Денний ліміт демочату вичерпано. Спробуйте завтра або підключіть StayAI.';
@@ -63,7 +65,7 @@ async function admitDemo({ req, visitorId, sessionId, kind, supabase, env=proces
     const {data,error} = await supabase.rpc('stayai_consume_demo_quota', {
       p_visitor_key:identity.visitorKey, p_network_key:identity.networkKey, p_kind:kind,
     });
-    if (error || typeof data?.allowed !== 'boolean' || !Number.isInteger(data.remaining)) {
+    if (error || typeof data?.allowed !== 'boolean' || !Number.isInteger(data.remaining) || data.remaining<0 || data.remaining>5 || !Number.isInteger(data.voice_remaining) || data.voice_remaining<0 || data.voice_remaining>3) {
       throw new Error('Invalid quota response');
     }
     if (!data.allowed) {
@@ -71,9 +73,9 @@ async function admitDemo({ req, visitorId, sessionId, kind, supabase, env=proces
       return {status:429, error:reason === 'network_minute' ? 'Забагато запитів. Спробуйте за хвилину.' :
         reason === 'voice_day' ? 'На сьогодні вичерпано ліміт голосового вводу. Напишіть повідомлення текстом.' :
         reason === 'network_day' ? 'Ліміт демочату для цієї мережі вичерпано. Спробуйте завтра або підключіть StayAI.' : QUOTA_ERROR,
-        remaining:data.remaining, reason, retryAfter:data.retry_after};
+        remaining:data.remaining,voiceRemaining:data.voice_remaining, reason, retryAfter:data.retry_after};
     }
-    return {status:200, remaining:data.remaining, sessionKey:identity.sessionKey};
+    return {status:200, remaining:data.remaining,voiceRemaining:data.voice_remaining, sessionKey:identity.sessionKey};
   } catch {
     // Fail closed for demo only. Do not fall back to an unmetered paid request.
     console.error('[demo-quota] Admission unavailable');
@@ -85,8 +87,23 @@ function rejectAdmission(res, sendJson, corsHeaders, admission) {
   const headers = {...corsHeaders};
   if (admission.retryAfter) headers['Retry-After'] = String(admission.retryAfter);
   return sendJson(res, admission.status, {
-    error:admission.error, remaining:admission.remaining, reason:admission.reason
+    error:admission.error, remaining:admission.remaining,voiceRemaining:admission.voiceRemaining, reason:admission.reason
   }, headers);
+}
+
+// Demo only: accept a canonical PCM WAV instead of trusting compressed
+// audio headers/duration provided by an anonymous user. Exact bytes bound
+// playback duration and avoid sending any hidden chunks to the STT provider.
+function validateDemoWav(audio) {
+  if(!Buffer.isBuffer(audio)||audio.length<46||audio.length>MAX_VOICE_BYTES) return null;
+  if(audio.toString('ascii',0,4)!=='RIFF'||audio.toString('ascii',8,12)!=='WAVE'||
+    audio.toString('ascii',12,16)!=='fmt '||audio.toString('ascii',36,40)!=='data') return null;
+  if(audio.readUInt32LE(4)!==audio.length-8||audio.readUInt32LE(16)!==16||
+    audio.readUInt16LE(20)!==1||audio.readUInt16LE(22)!==1||
+    audio.readUInt32LE(24)!==PCM_SAMPLE_RATE||audio.readUInt32LE(28)!==PCM_SAMPLE_RATE*2||
+    audio.readUInt16LE(32)!==2||audio.readUInt16LE(34)!==16||
+    audio.readUInt32LE(40)!==audio.length-44||(audio.length-44)%2!==0) return null;
+  return (audio.length-44)/(PCM_SAMPLE_RATE*2);
 }
 
 function readBoundedBody(req, maxBytes) {
@@ -107,4 +124,4 @@ function readBoundedBody(req, maxBytes) {
   });
 }
 
-module.exports = {readBoundedBody,MAX_TEXT_BYTES,MAX_VOICE_BYTES,MAX_VOICE_BODY_BYTES,UNAVAILABLE,networkAddress,getDemoIdentity,admitDemo,rejectAdmission};
+module.exports = {validateDemoWav,MAX_VOICE_SECONDS,readBoundedBody,MAX_TEXT_BYTES,MAX_VOICE_BYTES,MAX_VOICE_BODY_BYTES,UNAVAILABLE,networkAddress,getDemoIdentity,admitDemo,rejectAdmission};
