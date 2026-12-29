@@ -109,10 +109,14 @@ test.describe('AI onboarding — onboard.html chat', () => {
 
   // Headless Chromium has no microphone: stand in for getUserMedia and
   // MediaRecorder so the page's own record/stop/upload flow runs as-is.
-  function fakeRecorderScript({ speech }) {
-    return ({ speech }) => {
+  function fakeRecorderScript() {
+    return ({ speech, mime='webm', fallback=false }) => {
       window.__qaMediaRequests = 0;
       window.__qaTrackStops = 0;
+      window.__qaSpeechStarts=0;
+      // Russian is the phone UI language; this must NOT force ASR to Russian.
+      Object.defineProperty(navigator,'language',{configurable:true,value:'ru-RU'});
+      Object.defineProperty(navigator,'languages',{configurable:true,value:['ru-RU','en-US']});
       Object.defineProperty(navigator, 'mediaDevices', {
         configurable: true,
         value: { getUserMedia: async () => {
@@ -122,8 +126,17 @@ test.describe('AI onboarding — onboard.html chat', () => {
         } },
       });
       window.AudioContext=class {
-        async decodeAudioData(){return {duration:1};}
-        async close(){}
+        constructor(){this.state='running';this.sampleRate=16000;this.destination={};}
+        async resume(){this.state='running';}
+        async decodeAudioData(){if(window.__qaDecodeError)throw Error('decode');return {duration:1};}
+        createMediaStreamSource(){return {connect(){},disconnect(){}};}
+        createScriptProcessor(){
+          const node={connect(){},disconnect(){}};
+          window.__qaPcmNode=node;return node;
+        }
+        createGain(){return {gain:{value:1},connect(){},disconnect(){}};}
+        createBuffer(_channels,samples,rate){const data=new Float32Array(samples);return {duration:samples/rate,getChannelData:()=>data};}
+        async close(){this.state='closed';}
       };
       window.OfflineAudioContext=class {
         constructor(_channels,samples){this.samples=samples;this.destination={};}
@@ -131,7 +144,8 @@ test.describe('AI onboarding — onboard.html chat', () => {
         async startRendering(){return {getChannelData:()=>new Float32Array(this.samples)};}
       };
       window.MediaRecorder = class {
-        constructor() { this.state = 'inactive'; this.mimeType = 'audio/webm'; this.listeners = {}; window.__qaRecorder=this; }
+        static isTypeSupported(type){return mime==='mp4'?type==='audio/mp4':type.startsWith('audio/webm');}
+        constructor(stream,opts) { this.state = 'inactive'; this.mimeType = mime==='mp4'?'':'audio/webm'; this.listeners = {}; window.__qaRecorder=this;window.__qaMimeChoice=opts?.mimeType; }
         addEventListener(type, fn) { (this.listeners[type] = this.listeners[type] || []).push(fn); }
         start() { this.state = 'recording'; }
         stop() {
@@ -139,29 +153,24 @@ test.describe('AI onboarding — onboard.html chat', () => {
           this.state = 'inactive';
           // A real recorder emits its final data and stop events asynchronously.
           setTimeout(()=>{
-            (this.listeners.dataavailable || []).forEach((fn) => fn({ data: new Blob(window.__qaEmptyRecording?[]:['voice'], { type: 'audio/webm' }) }));
+            (this.listeners.dataavailable || []).forEach((fn) => fn({ data: new Blob(window.__qaEmptyRecording?[]:['voice'], { type: mime==='mp4'?'audio/mp4':'audio/webm' }) }));
             (this.listeners.stop || []).forEach((fn) => fn());
           },50);
         }
       };
+      if(fallback) delete window.MediaRecorder;
       if (speech === 'none') {
         delete window.SpeechRecognition;
         delete window.webkitSpeechRecognition;
         return;
       }
-      // Fake browser speech recognition the test drives via window.__qaSpeak.
+      // Any invocation would steal iOS's microphone and force a fixed locale.
       class FakeSpeech {
-        constructor() { window.__qaSpeech = this; this.started = false; }
-        start() { this.started = true; }
-        stop() { this.started = false; setTimeout(() => this.onend && this.onend(), 0); }
+        constructor() { window.__qaSpeechStarts++; }
+        start() { throw Error('Competing recognizer must not run'); }
       }
       window.SpeechRecognition = FakeSpeech;
       window.webkitSpeechRecognition = FakeSpeech;
-      // results: [[text, isFinal], ...] — the full result list, like the real API.
-      window.__qaSpeak = (results, resultIndex = 0) => {
-        const list = results.map(([text, isFinal]) => Object.assign([{ transcript: text }], { isFinal }));
-        window.__qaSpeech.onresult({ resultIndex, results: list });
-      };
     };
   }
 
@@ -179,25 +188,24 @@ test.describe('AI onboarding — onboard.html chat', () => {
     return calls;
   }
 
-  test('mic again: a live draft appears WHILE speaking, then server text replaces it for review; nothing is sent until Send', async ({ page }) => {
+  test('mic again: use original audio with Auto instead of Russian OS language; stop leaves text for review', async ({ page }) => {
     await page.addInitScript(fakeRecorderScript({ speech: 'live' }), { speech: 'live' });
     const calls = await routeOnboarding(page);
 
     await page.goto('/onboard.html');
-    await expect(page.locator('#obLang')).toHaveCount(0);
+    await expect(page.locator('#obVoiceLanguage')).toHaveValue('auto');
     await page.fill('#obInput', 'Привіт.');
     await page.click('#obMic');
     await expect(page.locator('#obMic')).toHaveClass(/rec/);
 
-    // Draft words show up immediately while speaking.
-    await page.evaluate(() => window.__qaSpeak([['у мене сто', false]]));
-    await expect(page.locator('#obInput')).toHaveValue('Привіт. у мене сто');
-    await page.evaluate(() => window.__qaSpeak([['у мене СТО,', true], [' двадцять', false]]));
-    await expect(page.locator('#obInput')).toHaveValue('Привіт. у мене СТО, двадцять');
+    await expect(page.locator('#obVoiceIndicator')).toBeVisible();
+    await expect(page.locator('#obInput')).toHaveValue('Привіт.');
+    expect(await page.evaluate(()=>window.__qaSpeechStarts)).toBe(0);
+    expect(await page.evaluate(()=>navigator.language)).toBe('ru-RU');
 
     await page.click('#obMic');
     await expect(page.locator('#obMic')).not.toHaveClass(/rec/);
-    // The accurate server text replaces the draft (typed text kept).
+    // Only the actual server transcription becomes the message, preserving typed text.
     await expect(page.locator('#obInput')).toHaveValue('Привіт. В мене СТО, 20 машин на день');
     expect(calls.voice).toHaveLength(1);
     // No language is forced — the server detects it from the recording.
@@ -238,9 +246,9 @@ test.describe('AI onboarding — onboard.html chat', () => {
       await expect(page.locator('#obSend')).toBeEnabled();
       await expect(page.locator('#obSend')).toHaveAccessibleName('Завершити запис і надіслати');
       expect(await page.evaluate(()=>window.__qaMediaRequests)).toBe(1);
-      if(speech==='live') await page.evaluate(()=>window.__qaSpeak([['неповна чернетка',false]]));
+      expect(await page.evaluate(()=>window.__qaSpeechStarts)).toBe(0);
       await page.evaluate(()=>{const send=document.getElementById('obSend');send.click();send.click();});
-      if(speech==='live') await page.evaluate(()=>window.__qaSpeak([['пізній проміжний результат',false]]));
+      await expect(page.locator('#obVoiceIndicator')).toBeHidden();
       await expect(page.locator('.ob-msg.ai').last()).toHaveText('ok');
       await expect(page.locator('.ob-msg.user')).toHaveCount(1);
       await expect(page.locator('.ob-msg.user')).toHaveText('Привіт. В мене СТО, 20 машин на день');
@@ -276,7 +284,7 @@ test.describe('AI onboarding — onboard.html chat', () => {
     expect(chats).toBe(1);
   });
 
-  test('failed auto-send preserves the editable live draft and does not spend a chat turn',async({page})=>{
+  test('failed auto-send preserves typed text and does not spend a chat turn',async({page})=>{
     await page.addInitScript(fakeRecorderScript({speech:'live'}),{speech:'live'});
     let chats=0;
     await page.route('**/api/onboarding-chat',route=>{chats++;return route.abort();});
@@ -284,12 +292,12 @@ test.describe('AI onboarding — onboard.html chat', () => {
       status:503,contentType:'application/json',body:JSON.stringify({error:'Спробуйте ще раз.'})
     }));
     await page.goto('/onboard.html');
+    await page.fill('#obInput','Мій текст');
     await page.click('#obMic');
     await expect(page.locator('#obMic')).toHaveClass(/rec/);
-    await page.evaluate(()=>window.__qaSpeak([['у мене СТО',true]]));
     await page.click('#obSend');
     await expect(page.locator('.ob-msg.ai').last()).toHaveText('Спробуйте ще раз.');
-    await expect(page.locator('#obInput')).toHaveValue('у мене СТО');
+    await expect(page.locator('#obInput')).toHaveValue('Мій текст');
     await expect(page.locator('#obInput')).toBeEditable();
     await expect(page.locator('.ob-msg.user')).toHaveCount(0);
     expect(chats).toBe(0);
@@ -358,21 +366,79 @@ test.describe('AI onboarding — onboard.html chat', () => {
     });
   }
 
-  test('mic: when the browser stops its recognizer after a pause (Safari), the draft keeps going and keeps earlier words', async ({ page }) => {
-    await page.addInitScript(fakeRecorderScript({ speech: 'live' }), { speech: 'live' });
-    await routeOnboarding(page);
+  for(const [language,expected] of [['uk','Добрий день, чи є вільні номери?'],['ru','Здравствуйте, есть свободные номера?'],['en','Is a room available?']]){
+    test('optional '+language+' language uses exact STT hint and original words',async({page})=>{
+      await page.addInitScript(fakeRecorderScript(),{speech:'live'});
+      let raw,chat;
+      await page.route('**/api/onboarding-voice',route=>{
+        raw=route.request().postData();
+        return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({text:expected})});
+      });
+      await page.route('**/api/onboarding-chat',route=>{
+        chat=route.request().postDataJSON().message;
+        return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({reply:'ok'})});
+      });
+      await page.goto('/onboard.html');
+      await page.selectOption('#obVoiceLanguage',language);
+      await page.reload();
+      await expect(page.locator('#obVoiceLanguage')).toHaveValue(language);
+      await page.click('#obMic');
+      await expect(page.locator('#obMic')).toHaveClass(/rec/);
+      await expect(page.locator('#obVoiceLanguage')).toBeDisabled();
+      await page.click('#obSend');
+      await expect(page.locator('.ob-msg.ai').last()).toHaveText('ok');
+      expect(raw).toContain('name="language"'+String.fromCharCode(13,10,13,10)+language);
+      expect(chat).toBe(expected);
+      expect(await page.evaluate(()=>window.__qaSpeechStarts)).toBe(0);
+    });
+  }
 
+  test('Safari MP4 native recording sends exact canonical WAV and never uses Web Speech',async({page})=>{
+    await page.addInitScript(fakeRecorderScript(),{speech:'live',mime:'mp4'});
+    const calls=await routeOnboarding(page);
     await page.goto('/onboard.html');
     await page.click('#obMic');
     await expect(page.locator('#obMic')).toHaveClass(/rec/);
-    await page.evaluate(() => window.__qaSpeak([['у мене СТО', true]]));
-    const first = await page.evaluate(() => window.__qaSpeech);
-    // The browser ends the session on its own while we're still recording.
-    await page.evaluate(() => window.__qaSpeech.onend());
-    await expect.poll(() => page.evaluate(() => window.__qaSpeech.started)).toBe(true);
-    expect(await page.evaluate((f) => window.__qaSpeech !== f, first)).toBe(true);
-    await page.evaluate(() => window.__qaSpeak([['двадцять машин', false]]));
-    await expect(page.locator('#obInput')).toHaveValue('у мене СТО двадцять машин');
+    expect(await page.evaluate(()=>window.__qaMimeChoice)).toBe('audio/mp4');
+    await page.click('#obSend');
+    await expect(page.locator('.ob-msg.ai').last()).toHaveText('ok');
+    expect(calls.voice[0]).toContain('RIFF');
+    expect(calls.voice[0]).toContain('WAVEfmt ');
+    expect(calls.voice[0]).not.toContain('name="language"');
+    expect(calls.chatMessages[0].message).toBe('В мене СТО, 20 машин на день');
+    expect(await page.evaluate(()=>window.__qaSpeechStarts)).toBe(0);
+  });
+
+  test('without MediaRecorder, browser captures PCM from the same mic and uploads canonical WAV',async({page})=>{
+    await page.addInitScript(fakeRecorderScript(),{speech:'live',fallback:true});
+    const calls=await routeOnboarding(page);
+    await page.goto('/onboard.html');
+    await page.click('#obMic');
+    await expect(page.locator('#obMic')).toHaveClass(/rec/);
+    await page.evaluate(()=>window.__qaPcmNode.onaudioprocess({inputBuffer:{getChannelData:()=>new Float32Array(16000)}}));
+    await page.click('#obSend');
+    await expect(page.locator('.ob-msg.ai').last()).toHaveText('ok');
+    expect(calls.voice[0]).toContain('RIFF');
+    expect(calls.chat).toBe(1);
+    expect(await page.evaluate(()=>window.__qaMediaRequests)).toBe(1);
+    expect(await page.evaluate(()=>window.__qaTrackStops)).toBe(1);
+    expect(await page.evaluate(()=>window.__qaSpeechStarts)).toBe(0);
+  });
+
+  test('native audio conversion failure is safe and leaves typing available without a provider call',async({page})=>{
+    await page.addInitScript(fakeRecorderScript(),{speech:'live',mime:'mp4'});
+    const calls=await routeOnboarding(page);
+    await page.goto('/onboard.html');
+    await page.evaluate(()=>{window.__qaDecodeError=true;});
+    await page.fill('#obInput','Мій текст');
+    await page.click('#obMic');
+    await expect(page.locator('#obMic')).toHaveClass(/rec/);
+    await page.click('#obSend');
+    await expect(page.locator('.ob-msg.ai').last()).toContainText('Не вдалося підготувати запис');
+    await expect(page.locator('#obInput')).toHaveValue('Мій текст');
+    await expect(page.locator('#obInput')).toBeEditable();
+    expect(calls.voice).toHaveLength(0);
+    expect(calls.chat).toBe(0);
   });
 
   test('voice-only limit leaves text available; actual visitor exhaustion via voice shows conversion',async({page})=>{
@@ -397,22 +463,19 @@ test.describe('AI onboarding — onboard.html chat', () => {
     expect(calls).toBe(2);
   });
 
-  test('mic: if the server transcription fails, the live draft is kept instead of being lost', async ({ page }) => {
-    await page.addInitScript(fakeRecorderScript({ speech: 'live' }), { speech: 'live' });
+  test('mic review: provider errors preserve typed text and report failure', async ({ page }) => {
+    await page.addInitScript(fakeRecorderScript(), { speech: 'live' });
     await page.route('**/api/onboarding-voice', (route) =>
-      route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ error: 'Сервис распознавания не смог обработать голосовое сообщение.' }) })
+      route.fulfill({ status:400,contentType:'application/json',body:JSON.stringify({error:'Не вдалося розпізнати голос.'}) })
     );
-
     await page.goto('/onboard.html');
+    await page.fill('#obInput','Мій текст');
     await page.click('#obMic');
     await expect(page.locator('#obMic')).toHaveClass(/rec/);
-    await page.evaluate(() => window.__qaSpeak([['у мене СТО', true]]));
     await page.click('#obMic');
-
-    await expect(page.locator('#obMic')).not.toHaveClass(/rec/);
-    await expect(page.locator('#obInput')).toHaveValue('у мене СТО');
-    await expect(page.locator('#obInput')).toBeEnabled();
-    await expect(page.locator('.ob-msg.ai', { hasText: 'Сервис распознавания' })).toHaveCount(0);
+    await expect(page.locator('.ob-msg.ai').last()).toHaveText('Не вдалося розпізнати голос.');
+    await expect(page.locator('#obInput')).toHaveValue('Мій текст');
+    await expect(page.locator('#obInput')).toBeEditable();
   });
 
 });
