@@ -148,7 +148,7 @@ a{color:inherit;}
   let voiceExhausted = false;
   const quotaHint = document.createElement('span');
   quotaHint.setAttribute('role','status');
-  quotaHint.textContent = 'Демочат: 5 повідомлень на день, до 3 з них можна надиктувати голосом.';
+  quotaHint.textContent = 'Безкоштовний демочат: 5 повідомлень загалом, до 3 з них можна надиктувати голосом.';
   const plan = document.querySelector('.ob-fixed-plan');
   plan.prepend(quotaHint, document.createElement('br'));
 
@@ -160,9 +160,9 @@ a{color:inherit;}
   }
   function applyQuota(data) {
     if (!data || !Number.isInteger(data.remaining)) return;
-    quotaHint.textContent = 'Доступно сьогодні: ' + data.remaining + ' із 5 повідомлень' + (Number.isInteger(data.voiceRemaining) ? ', голосовий ввід: '+data.voiceRemaining+' із 3.' : '.');
+    quotaHint.textContent = 'Залишилося: ' + data.remaining + ' із 5 повідомлень' + (Number.isInteger(data.voiceRemaining) ? ', голосовий ввід: '+data.voiceRemaining+' із 3.' : '.');
     exhausted = data.remaining === 0;
-    if(data.reason === 'voice_day' || data.voiceRemaining === 0) voiceExhausted = true;
+    if(['voice_day','voice_lifetime'].includes(data.reason) || data.voiceRemaining === 0) voiceExhausted = true;
     setBusy(busy);
   }
 
