@@ -42,7 +42,8 @@ const {
 const { getHistory, saveHistory } = require('./conversations');
 const { isConversationTakenOver, resolveConversationEscalations } = require('./takeover');
 const { MAX_AUDIO_BYTES, transcribeAudio } = require('./transcription');
-const { runOnboardingTurn, getSessionProfile } = require('./onboarding');
+const { runOnboardingTurn } = require('./onboarding');
+const { MAX_TEXT_BYTES, MAX_VOICE_BYTES, MAX_VOICE_BODY_BYTES, UNAVAILABLE, validateDemoWav, admitDemo, rejectAdmission, readBoundedBody } = require('./demo-quota');
 const { suggestBusinessSetup } = require('./business-profile');
 const {
   verifyMonobankToken,
@@ -1888,33 +1889,23 @@ const server =
       // =========================
 
       if (req.method === 'POST' && req.url === '/api/onboarding-chat') {
-        const corsHeaders = { 'Access-Control-Allow-Origin': '*' };
-
-        readBody(req).then(async (body) => {
+        const corsHeaders = { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' };
+        readBoundedBody(req, MAX_TEXT_BYTES).then(async (body) => {
           let parsed;
-          try {
-            parsed = JSON.parse(body || '{}');
-          } catch {
-            return sendJson(res, 400, { error: 'Некоректний JSON.' }, corsHeaders);
+          try { parsed = JSON.parse(body.toString('utf8')); }
+          catch { return sendJson(res, 400, { error: 'Некоректний JSON.' }, corsHeaders); }
+          if (!parsed || typeof parsed !== 'object' || typeof parsed.message !== 'string'
+              || !parsed.message.trim() || parsed.message.length > 2000 || typeof parsed.sessionId !== 'string') {
+            return sendJson(res, 400, { error: 'Потрібне коректне повідомлення до 2000 символів та sessionId.' }, corsHeaders);
           }
-
-          const { sessionId, message } = parsed;
-          if (!sessionId || !message) {
-            return sendJson(res, 400, { error: 'Потрібні sessionId і message.' }, corsHeaders);
-          }
-          if (String(message).length > 2000) {
-            return sendJson(res, 400, { error: 'Повідомлення занадто довге.' }, corsHeaders);
-          }
-
-          try {
-            const { replyText, profile, priceProposal } = await runOnboardingTurn(String(sessionId), String(message));
-            return sendJson(res, 200, { reply: replyText, profile, priceProposal }, corsHeaders);
-          } catch (error) {
-            console.error('[onboarding-chat]', sessionId, error.message, error.stack);
-            return sendJson(res, 500, { error: error.message }, corsHeaders);
-          }
+          const admitted = await admitDemo({ req, visitorId:parsed.visitorId, sessionId:parsed.sessionId, kind:'text', supabase });
+          if (admitted.status !== 200) return rejectAdmission(res,sendJson,corsHeaders,admitted);
+          const { replyText, profile } = await runOnboardingTurn(admitted.sessionKey, parsed.message.trim());
+          return sendJson(res, 200, { reply:replyText, profile, remaining:admitted.remaining,voiceRemaining:admitted.voiceRemaining }, corsHeaders);
+        }).catch(error => {
+          console.error('[onboarding-chat] Request failed');
+          if (!res.headersSent) sendJson(res,error.status || 503,{error:error.status===413?'Повідомлення занадто довге.':UNAVAILABLE},corsHeaders);
         });
-
         return;
       }
 
@@ -1958,79 +1949,65 @@ const server =
         return;
       }
 
+      // The old quote/profile shortcut is no longer used by the cabinet.
+      // Public session IDs cannot be used to retrieve a visitor's profile.
       if (req.method === 'GET' && req.url.startsWith('/api/onboarding-profile/')) {
-        const corsHeaders = { 'Access-Control-Allow-Origin': '*' };
-        const sessionId = decodeURIComponent(req.url.slice('/api/onboarding-profile/'.length));
-        const profile = getSessionProfile(sessionId);
-        if (!profile || typeof profile.proposedPriceUah !== 'number') {
-          return sendJson(res, 404, { error: 'Сесію не знайдено або ціну ще не запропоновано.' }, corsHeaders);
-        }
-        return sendJson(res, 200, { profile }, corsHeaders);
+        return sendJson(res, 404, { error: 'Сесію не знайдено або ціну ще не запропоновано.' },
+          { 'Access-Control-Allow-Origin':'*','Cache-Control':'no-store' });
       }
 
       if (req.method === 'POST' && req.url === '/api/onboarding-voice') {
-        const corsHeaders = { 'Access-Control-Allow-Origin': '*' };
-
-        let bb;
-        try {
-          bb = busboy({ headers: req.headers, limits: { fileSize: MAX_AUDIO_BYTES, files: 1 } });
-        } catch (error) {
-          return sendJson(res, 400, { error: 'Некоректний запит завантаження аудіо.' }, corsHeaders);
-        }
-
-        let mediaType = '';
-        let fileChunks = [];
-        let fileTooLarge = false;
-        let sawFile = false;
-        // Without a hint Whisper guesses the language from a few seconds of
-        // audio and often mixes up Ukrainian and Russian.
-        let language;
-
-        bb.on('field', (name, value) => {
-          if (name === 'language' && ['uk', 'ru', 'en'].includes(String(value))) language = String(value);
-        });
-
-        bb.on('file', (name, stream, info) => {
-          sawFile = true;
-          mediaType = (info && info.mimeType) || '';
-          stream.on('data', (chunk) => fileChunks.push(chunk));
-          stream.on('limit', () => { fileTooLarge = true; });
-        });
-
-        bb.on('error', (error) => {
-          if (!res.headersSent) {
-            sendJson(res, 400, { error: 'Не вдалося прочитати аудіо: ' + error.message }, corsHeaders);
-          }
-        });
-
-        bb.on('close', async () => {
-          if (res.headersSent) return;
+        const corsHeaders = { 'Access-Control-Allow-Origin':'*','Cache-Control':'no-store' };
+        readBoundedBody(req,MAX_VOICE_BODY_BYTES).then(body => {
+          let bb;
           try {
-            if (fileTooLarge) {
-              return sendJson(res, 413, { error: `Аудіо завелике — максимум ${Math.round(MAX_AUDIO_BYTES / (1024 * 1024))} МБ.` }, corsHeaders);
-            }
-            if (!sawFile || !fileChunks.length) {
-              return sendJson(res, 400, { error: 'Аудіо не завантажено.' }, corsHeaders);
-            }
-
-            const text = await transcribeAudio({
-              audio: Buffer.concat(fileChunks),
-              mediaType,
-              filename: 'onboarding-voice.webm',
-              language,
-            });
-            return sendJson(res, 200, { text }, corsHeaders);
-          } catch (error) {
-            console.error('[onboarding-voice] Voice processing failed:', {
-              code: error.code || 'VOICE_PROCESSING_ERROR',
-              ...(error.providerStatus ? { providerStatus: error.providerStatus } : {}),
-              ...(error.providerReason ? { providerReason: error.providerReason } : {}),
-            });
-            return sendJson(res, 400, { error: error.message }, corsHeaders);
+            bb = busboy({ headers:req.headers, limits:{fileSize:MAX_VOICE_BYTES,files:1,
+              fields:3,fieldSize:128,parts:5} });
+          } catch {
+            return sendJson(res,400,{error:'Некоректний запит завантаження аудіо.'},corsHeaders);
           }
+          let mediaType='',fileChunks=[],invalid=false,sawFile=false,language,visitorId,sessionId;
+          const fields = new Set();
+          for(const event of ['filesLimit','fieldsLimit','partsLimit']) bb.on(event,()=>{invalid=true;});
+          bb.on('field',(name,value,info)=>{
+            if (fields.has(name) || info.valueTruncated || info.nameTruncated) invalid=true;
+            fields.add(name);
+            if(name==='language' && ['uk','ru','en'].includes(value)) language=value;
+            else if(name==='visitorId') visitorId=value;
+            else if(name==='sessionId') sessionId=value;
+          });
+          bb.on('file',(name,stream,info)=>{
+            if(name!=='audio'||sawFile) invalid=true;
+            sawFile=true;
+            mediaType=info?.mimeType||'';
+            stream.on('data',chunk=>fileChunks.push(chunk));
+            stream.on('limit',()=>{invalid=true;});
+          });
+          bb.on('error',()=>{
+            if(!res.headersSent) sendJson(res,400,{error:'Не вдалося прочитати аудіо.'},corsHeaders);
+          });
+          bb.on('close',async()=>{
+            if(res.headersSent) return;
+            try {
+              if(invalid) return sendJson(res,413,{error:'Аудіо завелике або формат запиту некоректний (максимум 1 МБ).'},corsHeaders);
+              const audio=Buffer.concat(fileChunks);
+              const durationSeconds=validateDemoWav(audio);
+              if(!sawFile||durationSeconds===null) {
+                return sendJson(res,400,{error:'Потрібен аудіозапис до 30 секунд. Оновіть сторінку демочату і спробуйте знову.'},corsHeaders);
+              }
+              const admitted=await admitDemo({req,visitorId,sessionId,kind:'voice',supabase});
+              if(admitted.status!==200) return rejectAdmission(res,sendJson,corsHeaders,admitted);
+              const text=await transcribeAudio({audio,mediaType:'audio/wav',filename:'onboarding-voice.wav',language,durationSeconds});
+              return sendJson(res,200,{text,remaining:admitted.remaining,voiceRemaining:admitted.voiceRemaining},corsHeaders);
+            } catch {
+              console.error('[onboarding-voice] Processing failed');
+              if(!res.headersSent) sendJson(res,503,{error:UNAVAILABLE},corsHeaders);
+            }
+          });
+          bb.end(body);
+        }).catch(error=>{
+          if(!res.headersSent) sendJson(res,error.status||400,{error:'Аудіо завелике або не вдалося його прочитати (максимум 1 МБ).'},corsHeaders);
         });
-
-        req.pipe(bb);
         return;
       }
 
@@ -2148,6 +2125,11 @@ const server =
                 }
               );
             }
+
+            // Internal tenant test console is not the public product demo.
+            // Authenticate before reading any tenant state or invoking its tools.
+            try { await requireOwnedProperty(req, propertyId); }
+            catch(error) { return sendJson(res, error.status || 401, {error:error.message}); }
 
             const property =
               await getProperty(
