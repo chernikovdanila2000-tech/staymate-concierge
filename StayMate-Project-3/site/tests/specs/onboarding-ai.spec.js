@@ -27,12 +27,12 @@ test.describe('AI onboarding — onboard.html chat', () => {
     await expect(page.locator('.ob-fixed-plan a[href="pricing.html"]')).toBeVisible();
   });
 
-  test('public demo shows daily remainder, keeps visitor identity after reload and stops at quota', async ({ page }) => {
+  test('public demo shows lifetime remainder, keeps visitor identity after reload and stops at quota', async ({ page }) => {
     const ids = [];
     await page.route('**/api/onboarding-chat', async route => {
       ids.push(route.request().postDataJSON());
       return route.fulfill({ status: ids.length===1?200:429, contentType:'application/json',body:JSON.stringify(ids.length===1?
-        {reply:'Привіт!',remaining:1}:{error:'Денний ліміт демочату вичерпано.',remaining:0,reason:'visitor_day'})});
+        {reply:'Привіт!',remaining:1}:{error:'Безкоштовний ліміт демочату вичерпано.',remaining:0,reason:'visitor_lifetime'})});
     });
     await page.goto('/onboard.html');
     await page.fill('#obInput','Привіт');
@@ -41,7 +41,7 @@ test.describe('AI onboarding — onboard.html chat', () => {
     await page.reload();
     await page.fill('#obInput','Питання');
     await page.click('#obSend');
-    await expect(page.locator('.ob-msg.ai').last()).toContainText('Денний ліміт');
+    await expect(page.locator('.ob-msg.ai').last()).toContainText('Безкоштовний ліміт');
     expect(ids[0].visitorId).toHaveLength(48);
     expect(ids[0].visitorId).toEqual(ids[1].visitorId);
     await expect(page.locator('#obInput')).toBeDisabled();
