@@ -41,8 +41,8 @@ test('quota RPC gets only hashed IDs and no paid action for malformed data',asyn
 });
 test('quota rejects limit instead of invoking service and unavailable DB fails closed',async()=>{
  const ctx={req:req('192.0.2.1'),visitorId:visitor,sessionId:session,kind:'voice',env};
- const limited=await admitDemo({...ctx,supabase:{rpc:async()=>({data:{allowed:false,remaining:3,voice_remaining:0,reason:'voice_day',retry_after:123}})}});
- assert.equal(limited.status,429);assert.equal(limited.reason,'voice_day');assert.equal(limited.retryAfter,123);
+ const limited=await admitDemo({...ctx,supabase:{rpc:async()=>({data:{allowed:false,remaining:3,voice_remaining:0,reason:'voice_lifetime',retry_after:null}})}});
+ assert.equal(limited.status,429);assert.equal(limited.reason,'voice_lifetime');assert.equal(limited.retryAfter,null);
  const failed=await admitDemo({...ctx,supabase:{rpc:async()=>({error:{code:'mock'}})}});
  assert.equal(failed.status,503);
 });

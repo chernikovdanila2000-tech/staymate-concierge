@@ -27,7 +27,7 @@ test('actual HTTP routes meter public demo before any provider call, and /chat r
   rpc:async(name,args)=>{
    calls.push(args);assert.equal(name,'stayai_consume_demo_quota');
    if(quotaDown) return {error:{code:'test'}};
-   if(remaining===0 || (args.p_kind==='voice'&&!voiceAllowed)) return {data:{allowed:false,remaining,voice_remaining:voiceAllowed?voiceRemaining:0,reason:remaining===0?'visitor_day':'voice_day',retry_after:30}};
+   if(remaining===0 || (args.p_kind==='voice'&&!voiceAllowed)) return {data:{allowed:false,remaining,voice_remaining:voiceAllowed?voiceRemaining:0,reason:remaining===0?'visitor_lifetime':'voice_lifetime',retry_after:null}};
    if(args.p_kind==='voice')voiceRemaining--;else remaining--;return {data:{allowed:true,remaining,voice_remaining:voiceRemaining}};
   },
   from:()=>{tenantAccess++;throw new Error('unexpected tenant access');}
@@ -60,8 +60,8 @@ test('actual HTTP routes meter public demo before any provider call, and /chat r
  r=await voice(wav(480001));assert.equal(r.status,413);assert.equal(paidVoice,1);
  assert.equal(calls[0].p_visitor_key,calls[1].p_visitor_key);
  r=await chat('Hello','c'.repeat(48));assert.equal(r.status,200);assert.equal(calls[2].p_visitor_key,calls[0].p_visitor_key);
- voiceAllowed=false;r=await voice();assert.equal(r.status,429);assert.equal((await r.json()).reason,'voice_day');
- remaining=0;r=await chat();assert.equal(r.status,429);assert.equal(r.headers.get('retry-after'),'30');
+ voiceAllowed=false;r=await voice();assert.equal(r.status,429);assert.equal((await r.json()).reason,'voice_lifetime');
+ remaining=0;r=await chat();assert.equal(r.status,429);assert.equal(r.headers.get('retry-after'),null);
  r=await voice();assert.equal(r.status,429);assert.equal(paidText,2);assert.equal(paidVoice,1);
  quotaDown=true;r=await chat();assert.equal(r.status,503);assert.equal(paidText,2);
  r=await chat('x'.repeat(2001));assert.equal(r.status,400);assert.equal(paidText,2);
