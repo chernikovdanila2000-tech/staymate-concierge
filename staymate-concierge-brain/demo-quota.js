@@ -9,7 +9,7 @@ const PCM_SAMPLE_RATE = 16000;
 const MAX_VOICE_BYTES = 44 + PCM_SAMPLE_RATE * 2 * MAX_VOICE_SECONDS;
 const MAX_VOICE_BODY_BYTES = MAX_VOICE_BYTES + 16 * 1024;
 const ID = /^[a-zA-Z0-9_-]{12,96}$/;
-const QUOTA_ERROR = 'Денний ліміт демочату вичерпано. Спробуйте завтра або підключіть StayAI.';
+const QUOTA_ERROR = 'Безкоштовний ліміт демочату вичерпано. Підключіть StayAI, щоб продовжити.';
 const UNAVAILABLE = 'Демочат тимчасово недоступний. Спробуйте пізніше або підключіть StayAI.';
 
 function networkAddress(req, env = process.env) {
@@ -71,7 +71,7 @@ async function admitDemo({ req, visitorId, sessionId, kind, supabase, env=proces
     if (!data.allowed) {
       const reason = data.reason;
       return {status:429, error:reason === 'network_minute' ? 'Забагато запитів. Спробуйте за хвилину.' :
-        reason === 'voice_day' ? 'На сьогодні вичерпано ліміт голосового вводу. Напишіть повідомлення текстом.' :
+        ['voice_day','voice_lifetime'].includes(reason) ? 'Вичерпано безкоштовний ліміт голосового вводу. Напишіть повідомлення текстом.' :
         reason === 'network_day' ? 'Ліміт демочату для цієї мережі вичерпано. Спробуйте завтра або підключіть StayAI.' : QUOTA_ERROR,
         remaining:data.remaining,voiceRemaining:data.voice_remaining, reason, retryAfter:data.retry_after};
     }

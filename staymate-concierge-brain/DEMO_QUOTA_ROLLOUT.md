@@ -5,7 +5,7 @@ Active Railway backend root: staymate-concierge-brain. The site lives in StayMat
 
 ## Behavior
 - Only /api/onboarding-chat and /api/onboarding-voice have the public demo quota:
-  5 chat messages per visitor per UTC day, max 3 independent voice transcriptions, 60
+  5 lifetime chat messages per visitor, max 3 lifetime independent voice transcriptions, 60
   per source network/day, 6 per network/minute. No global shared dollar cap.
   Voice dictation does not consume a chat message until it is sent. Both
   chat replies and dictations count toward the combined network cap. The
@@ -62,6 +62,7 @@ Active Railway backend root: staymate-concierge-brain. The site lives in StayMat
    correct Supabase project in a transaction, as the database owner. It creates
    a new namespaced table and one security-definer RPC, revokes table access,
    grants execute only to service_role, and does not mutate tenant tables.
+   Apply demo-quota-lifetime-migration.sql after the original migration. It preserves retained usage and adds lifetime counters.
    Check execute grants and test staging with mocked provider. Do not apply the
    duplicate legacy migration separately. The RPC fails closed if missing.
 4. Configure the validated ingress with STAYAI_DEMO_TRUST_RAILWAY_IP=true
@@ -83,8 +84,7 @@ Do not roll back only the backend to an unmetered demo without a temporary
 protective edge rule or explicitly accepting the risk.
 SQL is additive; no production cleanup/drop is required, and any future
 irreversible removal is separately authorized only once old deployments no
-longer invoke the RPC. Retain new counters with opportunistic TTL cleanup or
-an approved dedicated retention job if volume warrants.
+longer invoke the RPC. Lifetime HMAC counters are intentionally retained; only network counters expire. No raw identifiers are stored.
 
 ## Verification
 Node suites use synthetic test-only values and mocked services. For PostgreSQL
