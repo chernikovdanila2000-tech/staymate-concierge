@@ -46,7 +46,8 @@ test.describe('AI onboarding — onboard.html chat', () => {
     expect(ids[0].visitorId).toEqual(ids[1].visitorId);
     await expect(page.locator('#obInput')).toBeDisabled();
     await expect(page.locator('#obMic')).toBeDisabled();
-    await expect(page.locator('.ob-fixed-plan a[href="cabinet/"]')).toBeVisible();
+    await expect(page.locator('.ob-fixed-plan a[href="cabinet/"]')).toBeHidden();
+    await expect(page.locator('.ob-fixed-plan a[href="pricing.html"]')).toBeHidden();
     await expect(page.getByRole('link',{name:'Обрати тариф'})).toHaveAttribute('href','pricing.html');
     await expect(page.locator('.ob-body > :last-child')).toHaveAttribute('id','obConversionCard');
   });
@@ -71,7 +72,8 @@ test.describe('AI onboarding — onboard.html chat', () => {
     await expect(card.locator('xpath=preceding-sibling::*[1]')).toHaveText('Відповідь 5');
     await expect(card.getByRole('link',{name:'Обрати тариф'})).toHaveAttribute('href','pricing.html');
     await expect(card.getByRole('link',{name:'Обрати тариф'})).toBeInViewport();
-    await expect(card.getByRole('link',{name:'Підключити StayAI'})).toHaveAttribute('href','cabinet/');
+    await expect(card.locator('a')).toHaveCount(1);
+    await expect(page.locator('#obPlanLinks')).toBeHidden();
     expect(await card.getByRole('link',{name:'Обрати тариф'}).evaluate(el=>el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
     for(const control of ['#obInput','#obMic','#obSend']) await expect(page.locator(control)).toBeDisabled();
     expect(calls).toBe(5);
@@ -89,6 +91,7 @@ test.describe('AI onboarding — onboard.html chat', () => {
     await expect(card).toHaveCount(0);
     await expect(page.locator('#obInput')).toBeEnabled();
     await expect(page.locator('#obMic')).toBeEnabled();
+    await expect(page.locator('#obPlanLinks')).toBeVisible();
     expect(calls).toBe(5);
   });
 
@@ -108,9 +111,15 @@ test.describe('AI onboarding — onboard.html chat', () => {
   // MediaRecorder so the page's own record/stop/upload flow runs as-is.
   function fakeRecorderScript({ speech }) {
     return ({ speech }) => {
+      window.__qaMediaRequests = 0;
+      window.__qaTrackStops = 0;
       Object.defineProperty(navigator, 'mediaDevices', {
         configurable: true,
-        value: { getUserMedia: async () => ({ getTracks: () => [{ stop() {} }] }) },
+        value: { getUserMedia: async () => {
+          window.__qaMediaRequests++;
+          await new Promise(resolve=>setTimeout(resolve,40));
+          return { getTracks: () => [{ stop() { window.__qaTrackStops++; } }] };
+        } },
       });
       window.AudioContext=class {
         async decodeAudioData(){return {duration:1};}
@@ -122,13 +131,17 @@ test.describe('AI onboarding — onboard.html chat', () => {
         async startRendering(){return {getChannelData:()=>new Float32Array(this.samples)};}
       };
       window.MediaRecorder = class {
-        constructor() { this.state = 'inactive'; this.mimeType = 'audio/webm'; this.listeners = {}; }
+        constructor() { this.state = 'inactive'; this.mimeType = 'audio/webm'; this.listeners = {}; window.__qaRecorder=this; }
         addEventListener(type, fn) { (this.listeners[type] = this.listeners[type] || []).push(fn); }
         start() { this.state = 'recording'; }
         stop() {
+          if(this.state==='inactive') throw new Error('Already inactive');
           this.state = 'inactive';
-          (this.listeners.dataavailable || []).forEach((fn) => fn({ data: new Blob(['voice'], { type: 'audio/webm' }) }));
-          (this.listeners.stop || []).forEach((fn) => fn());
+          // A real recorder emits its final data and stop events asynchronously.
+          setTimeout(()=>{
+            (this.listeners.dataavailable || []).forEach((fn) => fn({ data: new Blob(window.__qaEmptyRecording?[]:['voice'], { type: 'audio/webm' }) }));
+            (this.listeners.stop || []).forEach((fn) => fn());
+          },50);
         }
       };
       if (speech === 'none') {
@@ -153,9 +166,10 @@ test.describe('AI onboarding — onboard.html chat', () => {
   }
 
   async function routeOnboarding(page) {
-    const calls = { chat: 0, voice: [] };
+    const calls = { chat: 0, chatMessages: [], voice: [] };
     await page.route('**/api/onboarding-chat', (route) => {
       calls.chat += 1;
+      calls.chatMessages.push(route.request().postDataJSON());
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ reply: 'ok', profile: {} }) });
     });
     await page.route('**/api/onboarding-voice', (route) => {
@@ -165,7 +179,7 @@ test.describe('AI onboarding — onboard.html chat', () => {
     return calls;
   }
 
-  test('mic: a live draft appears WHILE speaking, then the server text (language auto-detected) replaces it; nothing is sent until the user sends it', async ({ page }) => {
+  test('mic again: a live draft appears WHILE speaking, then server text replaces it for review; nothing is sent until Send', async ({ page }) => {
     await page.addInitScript(fakeRecorderScript({ speech: 'live' }), { speech: 'live' });
     const calls = await routeOnboarding(page);
 
@@ -212,12 +226,145 @@ test.describe('AI onboarding — onboard.html chat', () => {
     expect(calls.chat).toBe(0);
   });
 
+  for(const speech of ['live','none']) {
+    test('Send while recording stops and transcribes exactly once ('+speech+')',async({page})=>{
+      await page.addInitScript(fakeRecorderScript({speech}),{speech});
+      const calls=await routeOnboarding(page);
+      await page.setViewportSize({width:390,height:844});
+      await page.goto('/onboard.html');
+      await page.fill('#obInput','Привіт.');
+      await page.evaluate(()=>{const mic=document.getElementById('obMic');mic.click();mic.click();});
+      await expect(page.locator('#obMic')).toHaveClass(/rec/);
+      await expect(page.locator('#obSend')).toBeEnabled();
+      await expect(page.locator('#obSend')).toHaveAccessibleName('Завершити запис і надіслати');
+      expect(await page.evaluate(()=>window.__qaMediaRequests)).toBe(1);
+      if(speech==='live') await page.evaluate(()=>window.__qaSpeak([['неповна чернетка',false]]));
+      await page.evaluate(()=>{const send=document.getElementById('obSend');send.click();send.click();});
+      if(speech==='live') await page.evaluate(()=>window.__qaSpeak([['пізній проміжний результат',false]]));
+      await expect(page.locator('.ob-msg.ai').last()).toHaveText('ok');
+      await expect(page.locator('.ob-msg.user')).toHaveCount(1);
+      await expect(page.locator('.ob-msg.user')).toHaveText('Привіт. В мене СТО, 20 машин на день');
+      expect(calls.voice).toHaveLength(1);
+      expect(calls.chat).toBe(1);
+      expect(calls.chatMessages[0].message).toBe('Привіт. В мене СТО, 20 машин на день');
+      expect(calls.voice[0]).toContain(calls.chatMessages[0].visitorId);
+      expect(calls.voice[0]).toContain(calls.chatMessages[0].sessionId);
+      expect(await page.evaluate(()=>window.__qaTrackStops)).toBe(1);
+      await expect(page.locator('#obInput')).toHaveValue('');
+      await expect(page.locator('#obMic')).not.toHaveClass(/rec/);
+    });
+  }
+
+  test('Send can use the last voice allowance and final chat turn then shows a single tariff button',async({page})=>{
+    await page.addInitScript(fakeRecorderScript({speech:'none'}),{speech:'none'});
+    await page.route('**/api/onboarding-voice',route=>route.fulfill({
+      status:200,contentType:'application/json',body:JSON.stringify({text:'Вітаю',remaining:1,voiceRemaining:0})
+    }));
+    let chats=0;
+    await page.route('**/api/onboarding-chat',route=>{
+      chats++;
+      return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({reply:'Остання відповідь',remaining:0,voiceRemaining:0})});
+    });
+    await page.goto('/onboard.html');
+    await page.click('#obMic');
+    await expect(page.locator('#obMic')).toHaveClass(/rec/);
+    await page.click('#obSend');
+    await expect(page.locator('.ob-msg.ai').last()).toHaveText('Остання відповідь');
+    await expect(page.getByRole('link',{name:'Обрати тариф'})).toHaveAttribute('href','pricing.html');
+    await expect(page.locator('#obConversionCard a')).toHaveCount(1);
+    await expect(page.locator('#obPlanLinks')).toBeHidden();
+    expect(chats).toBe(1);
+  });
+
+  test('failed auto-send preserves the editable live draft and does not spend a chat turn',async({page})=>{
+    await page.addInitScript(fakeRecorderScript({speech:'live'}),{speech:'live'});
+    let chats=0;
+    await page.route('**/api/onboarding-chat',route=>{chats++;return route.abort();});
+    await page.route('**/api/onboarding-voice',route=>route.fulfill({
+      status:503,contentType:'application/json',body:JSON.stringify({error:'Спробуйте ще раз.'})
+    }));
+    await page.goto('/onboard.html');
+    await page.click('#obMic');
+    await expect(page.locator('#obMic')).toHaveClass(/rec/);
+    await page.evaluate(()=>window.__qaSpeak([['у мене СТО',true]]));
+    await page.click('#obSend');
+    await expect(page.locator('.ob-msg.ai').last()).toHaveText('Спробуйте ще раз.');
+    await expect(page.locator('#obInput')).toHaveValue('у мене СТО');
+    await expect(page.locator('#obInput')).toBeEditable();
+    await expect(page.locator('.ob-msg.user')).toHaveCount(0);
+    expect(chats).toBe(0);
+  });
+
+  test('empty recording and microphone denial recover without charging a voice or chat attempt',async({page})=>{
+    await page.addInitScript(fakeRecorderScript({speech:'none'}),{speech:'none'});
+    const calls=await routeOnboarding(page);
+    await page.goto('/onboard.html');
+    await page.evaluate(()=>{window.__qaEmptyRecording=true;});
+    await page.click('#obMic');
+    await expect(page.locator('#obMic')).toHaveClass(/rec/);
+    await page.click('#obSend');
+    await expect(page.locator('.ob-msg.ai').last()).toContainText('Запис порожній');
+    await expect(page.locator('#obInput')).toBeEditable();
+    expect(await page.evaluate(()=>window.__qaTrackStops)).toBe(1);
+    await page.evaluate(()=>{navigator.mediaDevices.getUserMedia=async()=>{throw Error('denied');};});
+    await page.click('#obMic');
+    await expect(page.locator('.ob-msg.ai').last()).toContainText('Не вдалося отримати доступ до мікрофона');
+    await expect(page.locator('#obMic')).toBeEnabled();
+    await expect(page.locator('#obInput')).toBeEditable();
+    expect(calls.chat).toBe(0);
+    expect(calls.voice).toHaveLength(0);
+  });
+
+  for (const width of [320,375,390,430]) {
+    test('mobile layout at '+width+'px wraps long messages without sideways scroll',async({browser})=>{
+      const context=await browser.newContext({viewport:{width,height:667},isMobile:true,hasTouch:true,deviceScaleFactor:2});
+      const page=await context.newPage();
+      try {
+        const longMessage='https://example.com/'+'довге'.repeat(120);
+        await page.route('**/api/onboarding-chat',route=>route.fulfill({
+          status:200,contentType:'application/json',body:JSON.stringify({reply:longMessage+'\\n'.repeat(30)+'Кінець',remaining:0,voiceRemaining:2})
+        }));
+        await page.goto('/onboard.html');
+        await expect(page.locator('#obInput')).toBeVisible();
+        const before=await page.evaluate(()=>{
+          const el=document.getElementById('obInput');
+          return {size:parseFloat(getComputedStyle(el).fontSize), viewport:document.querySelector('meta[name=viewport]').content};
+        });
+        expect(before.size).toBeGreaterThanOrEqual(16);
+        expect(before.viewport).not.toMatch(/user-scalable=no|maximum-scale/);
+        await page.fill('#obInput',longMessage);
+        await page.click('#obSend');
+        await expect(page.locator('#obConversionCard')).toBeVisible();
+        const layout=await page.evaluate(()=>{
+          const root=document.documentElement;
+          const chat=document.getElementById('obBody');
+          const boxes=[...document.querySelectorAll('.wrap,.ob-foot,.ob-msg,.ob-conversion-card,.ob-conversion-primary')].map(el=>{
+            const r=el.getBoundingClientRect();
+            return {left:r.left,right:r.right,overflow:el.scrollWidth-el.clientWidth};
+          });
+          return {vw:root.clientWidth,rootOverflow:root.scrollWidth-root.clientWidth,chatOverflow:chat.scrollWidth-chat.clientWidth,boxes,pageScrollable:root.scrollHeight>root.clientHeight};
+        });
+        expect(layout.vw).toBe(width);
+        expect(layout.rootOverflow).toBeLessThanOrEqual(1);
+        expect(layout.chatOverflow).toBeLessThanOrEqual(1);
+        expect(layout.pageScrollable).toBe(true);
+        for(const box of layout.boxes){
+          expect(box.left).toBeGreaterThanOrEqual(-1);
+          expect(box.right).toBeLessThanOrEqual(width+1);
+          expect(box.overflow).toBeLessThanOrEqual(1);
+        }
+        await expect(page.getByRole('link',{name:'Обрати тариф'})).toBeInViewport();
+      } finally { await context.close(); }
+    });
+  }
+
   test('mic: when the browser stops its recognizer after a pause (Safari), the draft keeps going and keeps earlier words', async ({ page }) => {
     await page.addInitScript(fakeRecorderScript({ speech: 'live' }), { speech: 'live' });
     await routeOnboarding(page);
 
     await page.goto('/onboard.html');
     await page.click('#obMic');
+    await expect(page.locator('#obMic')).toHaveClass(/rec/);
     await page.evaluate(() => window.__qaSpeak([['у мене СТО', true]]));
     const first = await page.evaluate(() => window.__qaSpeech);
     // The browser ends the session on its own while we're still recording.
@@ -236,13 +383,13 @@ test.describe('AI onboarding — onboard.html chat', () => {
       return route.fulfill({status:429,contentType:'application/json',body:JSON.stringify({error:'Вичерпано ліміт.',reason:calls===1?'voice_lifetime':'visitor_lifetime',remaining:calls===1?2:0,voiceRemaining:0})});
     });
     await page.goto('/onboard.html');
-    await page.click('#obMic');await page.click('#obMic');
+    await page.click('#obMic');await expect(page.locator('#obMic')).toHaveClass(/rec/);await page.click('#obMic');
     await expect(page.locator('.ob-msg.ai').last()).toContainText('Вичерпано ліміт.');
     await expect(page.locator('#obMic')).toBeDisabled();
     await expect(page.locator('#obInput')).toBeEnabled();
     await expect(page.locator('#obConversionCard')).toHaveCount(0);
     await page.reload();
-    await page.click('#obMic');await page.click('#obMic');
+    await page.click('#obMic');await expect(page.locator('#obMic')).toHaveClass(/rec/);await page.click('#obMic');
     await expect(page.locator('#obConversionCard')).toBeVisible();
     await expect(page.locator('#obInput')).toBeDisabled();
     await page.reload();
@@ -258,6 +405,7 @@ test.describe('AI onboarding — onboard.html chat', () => {
 
     await page.goto('/onboard.html');
     await page.click('#obMic');
+    await expect(page.locator('#obMic')).toHaveClass(/rec/);
     await page.evaluate(() => window.__qaSpeak([['у мене СТО', true]]));
     await page.click('#obMic');
 
