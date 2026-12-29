@@ -173,3 +173,53 @@ test('Cloudflare provider failures are sanitized and preserve HTTP status', asyn
     && error.providerStatus === 401
     && !error.message.includes('secret'));
 });
+
+
+test('demo Auto keeps ASR on original-language transcription with no forced locale; tenant calls remain unchanged', async () => {
+  const bodies=[];
+  for (const [language,expected] of [[undefined,'Доброго дня, чи є вільна кімната?'],['uk','Я хочу забронювати номер.'],['ru','Я хочу забронировать номер.'],['en','Is the room available?']]) {
+    const text=await transcribeAudio({
+      demo:true, language, audio:Buffer.from('OggS-test'),mediaType:'audio/ogg',provider:'cloudflare',
+      cloudflareAccountId:'0d9988f4660d9c0eeb4c4ff1b2ea93e6',cloudflareApiToken:'test-key',
+      fetchImpl:async (_url, options)=>{
+        const body=JSON.parse(options.body);bodies.push(body);
+        assert.equal(body.language,language);
+        assert.equal(body.task,'transcribe');
+        assert.equal(body.vad_filter,true);
+        assert.match(body.initial_prompt,/Україна/);
+        assert.match(body.initial_prompt,/do not translate/);
+        return {status:200,ok:true,json:async()=>({success:true,result:{text:expected}})};
+      }
+    });
+    assert.equal(text,expected);
+  }
+  assert.equal(bodies.length,4);
+  assert.ok(!Object.hasOwn(bodies[0],'language'));
+  await transcribeAudio({
+    audio:Buffer.from('OggS-test'),mediaType:'audio/ogg',provider:'cloudflare',
+    cloudflareAccountId:'0d9988f4660d9c0eeb4c4ff1b2ea93e6',cloudflareApiToken:'test-key',
+    fetchImpl:async (_url, options)=>{
+      const body=JSON.parse(options.body);
+      assert.deepEqual(Object.keys(body).sort(),['audio','task']);
+      return {status:200,ok:true,json:async()=>({success:true,result:{text:'English'}})};
+    }
+  });
+});
+
+test('demo OpenAI-compatible fallback keeps original-language endpoint and optional locale only on request', async () => {
+  const calls=[];
+  for(const [language,expected] of [[undefined,'Доброго дня'],['en','Hello']]){
+    const result=await transcribeAudio({
+      demo:true,language,audio:Buffer.from('OggS-test'),mediaType:'audio/ogg',provider:'openai',apiKey:'test-key',
+      fetchImpl:async (url, options)=>{
+        assert.match(url,/\/audio\/transcriptions$/);
+        const form=options.body;calls.push(form);
+        assert.equal(form.get('language'),language||null);
+        assert.match(form.get('prompt'),/do not translate/);
+        return {status:200,ok:true,json:async()=>({text:expected})};
+      }
+    });
+    assert.equal(result,expected);
+  }
+  assert.equal(calls.length,2);
+});
