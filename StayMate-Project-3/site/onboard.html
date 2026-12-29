@@ -80,6 +80,12 @@ a{color:inherit;}
 .ob-send{background:var(--accent); color:var(--accent-ink);}
 .ob-send:disabled,.ob-mic:disabled{opacity:.5; cursor:default;}
 .ob-input:disabled{opacity:.72;cursor:not-allowed;}
+.ob-voice-options{text-align:right; margin:-14px 0 10px; color:var(--muted); font-size:12px;}
+.ob-voice-options select{max-width:100%;border:0;border-radius:6px;color:var(--ink-soft);background:var(--bg);font:inherit;font-size:16px;padding:3px 4px;cursor:pointer;}
+.ob-voice-options select:disabled{opacity:.5;cursor:default;}
+.ob-voice-options[hidden]{display:none;}
+.ob-voice-indicator{color:var(--warn);font-weight:600; margin-right:5px; font-variant-numeric:tabular-nums; font-size:13px;}
+.ob-voice-indicator[hidden]{display:none;}
 
 /* A conversion prompt is part of the conversation, never a modal or redirect. */
 .ob-conversion-card{align-self:stretch;min-width:0;max-width:100%;overflow-wrap:anywhere;position:relative;overflow:hidden;padding:24px;border-radius:22px;border:1px solid #407393;background:linear-gradient(145deg,#172d41,#122334 65%,#0d2030);color:#f0f8ff;box-shadow:0 14px 35px rgba(12,31,48,.22);}
@@ -126,6 +132,16 @@ a{color:inherit;}
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12h15M13 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </button>
   </div>
+  <div class="ob-voice-options" id="obVoiceOptions">
+    <span class="ob-voice-indicator" id="obVoiceIndicator" aria-live="polite" hidden>● Запис 0:00</span>
+    <label for="obVoiceLanguage">Мова голосу:</label>
+    <select id="obVoiceLanguage" aria-label="Мова голосового вводу">
+      <option value="auto">Авто</option>
+      <option value="uk">Українська</option>
+      <option value="ru">Русский</option>
+      <option value="en">English</option>
+    </select>
+  </div>
   <div class="ob-fixed-plan"><span id="obPlanLinks"><br>Готові почати? <a href="cabinet/">Підключити StayAI</a> · <a href="pricing.html">Тарифи</a></span></div>
 </div>
 
@@ -155,6 +171,17 @@ a{color:inherit;}
   const input = document.getElementById('obInput');
   const sendBtn = document.getElementById('obSend');
   const micBtn = document.getElementById('obMic');
+  const voiceOptions = document.getElementById('obVoiceOptions');
+  const voiceLanguage = document.getElementById('obVoiceLanguage');
+  const voiceIndicator = document.getElementById('obVoiceIndicator');
+  const VOICE_LANGUAGE_KEY = 'stayai_demo_voice_language';
+  try {
+    const remembered = localStorage.getItem(VOICE_LANGUAGE_KEY);
+    if(['auto','uk','ru','en'].includes(remembered)) voiceLanguage.value=remembered;
+  } catch {}
+  voiceLanguage.addEventListener('change',()=>{
+    try { localStorage.setItem(VOICE_LANGUAGE_KEY,voiceLanguage.value); } catch {}
+  });
 
   function addMessage(who, text) {
     const el = document.createElement('div');
@@ -205,6 +232,9 @@ a{color:inherit;}
     sendBtn.setAttribute('aria-label', sendBtn.title);
     input.placeholder = exhausted ? 'Демочат завершено' : recording ? 'Говоріть, потім натисніть →' : 'Напишіть повідомлення...';
     planLinks.hidden = exhausted;
+    voiceOptions.hidden = exhausted || voiceExhausted;
+    voiceLanguage.disabled = busy || exhausted || voiceExhausted || recording;
+    voiceIndicator.hidden = !recording;
   }
   function showConversionCard({focus=false}={}) {
     if(!exhausted) return;
@@ -289,24 +319,11 @@ a{color:inherit;}
   // ---- Голос: мікрофон починає запис, стрілка завершує й надсилає його.
   // Серверна транскрипція відбувається автоматично перед повідомленням чату,
   // а повторне натискання мікрофона лишає текст для перегляду та редагування.
-  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  // One capture path only: Web Speech on Safari is tied to the device
+  // language, can mistranscribe Ukrainian and competes for the microphone.
+  // Let the actual recording, not the iPhone UI language, drive server ASR.
   let activeRecording = null;
-  let draftRec = null;
   let dictationBase = '';
-  let draftFinal = '';
-
-  // The browser's recognizer must be told a language up front, so the live
-  // draft uses the visitor's system language; the final text doesn't depend
-  // on it — the server detects the language from the recording itself.
-  function draftLocale() {
-    const map = { uk: 'uk-UA', ru: 'ru-RU', en: 'en-US' };
-    const prefs = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
-    for (const tag of prefs) {
-      const code = String(tag).toLowerCase().slice(0, 2);
-      if (map[code]) return map[code];
-    }
-    return 'uk-UA';
-  }
 
   function showInInput(text) {
     input.value = [dictationBase, text].filter(Boolean).join(' ');
@@ -317,75 +334,21 @@ a{color:inherit;}
     return activeRecording?.recorder.state === 'recording';
   }
 
-  function startDraft() {
-    if (!SpeechRec) return;
-    let rec;
-    try {
-      rec = new SpeechRec();
-      rec.lang = draftLocale();
-      rec.interimResults = true;
-      rec.continuous = true;
-    } catch (e) {
-      return;
-    }
-    let sessionFinal = '';
-    rec.onresult = (e) => {
-      if (draftRec !== rec || !isRecording()) return;
-      let interim = '';
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        const piece = e.results[i][0].transcript;
-        if (e.results[i].isFinal) sessionFinal += piece; else interim += piece;
+  function nativeRecorder(stream) {
+    const Recorder = window.MediaRecorder;
+    if (!Recorder) throw new Error('MediaRecorder unavailable');
+    // Safari usually records AAC/MP4, Chromium usually Opus/WebM.
+    // Don't guess a container if the browser can select its own default.
+    if (typeof Recorder.isTypeSupported === 'function') {
+      for (const mimeType of ['audio/mp4','audio/webm;codecs=opus','audio/webm']) {
+        if (!Recorder.isTypeSupported(mimeType)) continue;
+        try { return new Recorder(stream,{mimeType}); } catch {}
       }
-      showInInput((draftFinal + ' ' + sessionFinal + interim).replace(/\s+/g, ' ').trim());
-    };
-    // The draft is only a preview: if the browser can't do it, recording and
-    // the final server text still work, so errors here are ignored.
-    rec.onerror = () => {};
-    rec.onend = () => {
-      if (draftRec !== rec) return;
-      draftFinal = (draftFinal + ' ' + sessionFinal).replace(/\s+/g, ' ').trim();
-      // Safari ends recognition after a pause; keep the preview going while
-      // the person is still recording.
-      if (draftRec === rec && isRecording()) {
-        draftRec = null;
-        startDraft();
-      } else if (draftRec === rec) {
-        draftRec = null;
-      }
-    };
-    try {
-      draftRec = rec;
-      rec.start();
-    } catch (e) {
-      if (draftRec === rec) draftRec = null;
     }
+    return new Recorder(stream);
   }
 
-  function stopDraft() {
-    const rec = draftRec;
-    draftRec = null;
-    if (rec) {
-      try { rec.stop(); } catch (e) {}
-    }
-  }
-
-  async function demoWav(blob) {
-    // Use the browser's existing audio decoder/resampler, not untrusted
-    // duration metadata. Render at 16kHz mono into a bounded PCM buffer.
-    const Context=window.AudioContext||window.webkitAudioContext;
-    const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
-    if(!Context||!Offline) throw new Error('Audio conversion unavailable');
-    const ctx=new Context();
-    let decoded;
-    try { decoded=await ctx.decodeAudioData(await blob.arrayBuffer()); }
-    finally { if(ctx.close) await ctx.close().catch(()=>{}); }
-    const samples=Math.min(480000,Math.floor(decoded.duration*16000));
-    if(!samples) throw new Error('Empty audio');
-    const render=new Offline(1,samples,16000);
-    const source=render.createBufferSource();
-    source.buffer=decoded;source.connect(render.destination);source.start(0);
-    const rendered=await render.startRendering();
-    const pcm=rendered.getChannelData(0);
+  function pcm16Wav(pcm) {
     const data=new ArrayBuffer(44+pcm.length*2),view=new DataView(data);
     const str=(at,text)=>{for(let i=0;i<text.length;i++)view.setUint8(at+i,text.charCodeAt(i));};
     str(0,'RIFF');view.setUint32(4,data.byteLength-8,true);str(8,'WAVE');str(12,'fmt ');
@@ -397,17 +360,95 @@ a{color:inherit;}
     return new Blob([data],{type:'audio/wav'});
   }
 
-  async function transcribe(blob, autoSend) {
+  async function resampleWav(decoded) {
+    const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+    if(!Offline) throw new Error('Audio resampling unavailable');
+    const samples=Math.min(480000,Math.floor(decoded.duration*16000));
+    if(!samples) throw new Error('Empty audio');
+    const render=new Offline(1,samples,16000);
+    const source=render.createBufferSource();
+    source.buffer=decoded;source.connect(render.destination);source.start(0);
+    const rendered=await render.startRendering();
+    return pcm16Wav(rendered.getChannelData(0));
+  }
+
+  // Fallback for WebKit/browser builds unable to create MediaRecorder:
+  // use the SAME microphone stream through Web Audio, never a second
+  // microphone request. ScriptProcessor is legacy but supported by these
+  // browsers. Samples and duration remain bounded before upload.
+  async function pcmRecorder(stream, context) {
+    if(!context || !context.createScriptProcessor || !context.createMediaStreamSource)
+      throw new Error('Audio capture unavailable');
+    await context.resume();
+    if(context.state!=='running') throw new Error('Audio capture unavailable');
+    const source=context.createMediaStreamSource(stream);
+    const node=context.createScriptProcessor(4096,1,1);
+    const mute=context.createGain();
+    mute.gain.value=0;
+    let samples=0;
+    const buffers=[];
+    const events={};
+    const limit=Math.floor(context.sampleRate*30);
+    const recorder={state:'inactive',mimeType:'audio/wav',
+      addEventListener(type,callback){(events[type]||=[]).push(callback);},
+      start(){
+        this.state='recording';
+        node.onaudioprocess=e=>{
+          if(this.state!=='recording')return;
+          const data=e.inputBuffer.getChannelData(0);
+          const take=Math.min(data.length,limit-samples);
+          if(take>0){buffers.push(data.slice(0,take));samples+=take;}
+        };
+        source.connect(node);node.connect(mute);mute.connect(context.destination);
+      },
+      async stop(){
+        if(this.state!=='recording')return;
+        this.state='inactive';node.onaudioprocess=null;
+        source.disconnect();node.disconnect();mute.disconnect();
+        try {
+          if(samples){
+            const decoded=context.createBuffer(1,samples,context.sampleRate);
+            const target=decoded.getChannelData(0);
+            let offset=0;
+            for(const piece of buffers){target.set(piece,offset);offset+=piece.length;}
+            const wav=await resampleWav(decoded);
+            for(const fn of events.dataavailable||[])fn({data:wav});
+          }
+          for(const fn of events.stop||[])fn();
+        } catch { for(const fn of events.error||[])fn(); }
+        finally { context.close().catch(()=>{}); }
+      },
+      cancel(){
+        this.state='inactive';node.onaudioprocess=null;
+        try{source.disconnect();node.disconnect();mute.disconnect();}catch{}
+        context.close().catch(()=>{});
+      }
+    };
+    return recorder;
+  }
+
+  async function demoWav(blob) {
+    // Already-canonical direct PCM fallback: no lossy encode/decode round trip.
+    if (blob.type === 'audio/wav') return blob;
+    // Browser decoder/resampler handles actual native container bytes.
+    const Context=window.AudioContext||window.webkitAudioContext;
+    if(!Context) throw new Error('Audio conversion unavailable');
+    const ctx=new Context();
+    let decoded;
+    try { decoded=await ctx.decodeAudioData(await blob.arrayBuffer()); }
+    finally { if(ctx.close) await ctx.close().catch(()=>{}); }
+    return resampleWav(decoded);
+  }
+
+  async function transcribe(blob, autoSend, language) {
     if(exhausted || voiceExhausted) { setBusy(false); return; }
     setBusy(true);
     const pending = addMessage('pending', 'Розпізнаю голос…');
     let recognized = false;
     const showFailure = (error) => {
-      // Preserve the local editable draft, but don't auto-send a partial
-      // recognizer guess if the authoritative server transcription failed.
-      if (autoSend || input.value.trim() === dictationBase) {
-        addMessage('ai', error || 'Не вдалося розпізнати голос. Перевірте текст або спробуйте ще раз.');
-      }
+      // Keep pre-existing typed text; never send an incomplete or guessed
+      // transcript on failures. A retry is deliberate, not another API call.
+      addMessage('ai', error || 'Не вдалося розпізнати голос. Спробуйте ще раз або напишіть текстом.');
     };
     try {
       const form = new FormData();
@@ -420,6 +461,7 @@ a{color:inherit;}
       form.append('audio', wav, 'voice.wav');
       if(visitorId) form.append('visitorId',visitorId);
       form.append('sessionId',sessionId);
+      if(['uk','ru','en'].includes(language)) form.append('language',language);
       const response = await fetch(API_BASE_URL + '/api/onboarding-voice', { method:'POST', body:form });
       const data = await response.json();
       applyQuota(data);
@@ -445,10 +487,9 @@ a{color:inherit;}
     if (busy || exhausted || !isRecording()) return;
     const session = activeRecording;
     session.autoSend = autoSend;
-    // Stop is asynchronous on real browsers. Block further presses and keep
-    // late speech-recognizer events from overwriting the server's transcript.
+    // Stop is asynchronous on real browsers. Block further presses so
+    // the final recording is uploaded once.
     setBusy(true);
-    stopDraft();
     try { session.recorder.stop(); }
     catch { session.fail(); }
   }
@@ -456,28 +497,39 @@ a{color:inherit;}
   async function startDictation() {
     if (busy || exhausted || voiceExhausted || isRecording()) return;
     setBusy(true);
-    let stream;
+    let stream, fallbackContext;
     try {
+      // Prepare the fallback in the user gesture when native MediaRecorder
+      // isn't installed. Mobile WebAudio can require this before permission.
+      const Context=window.AudioContext||window.webkitAudioContext;
+      if(!window.MediaRecorder&&Context){
+        fallbackContext=new Context();
+        fallbackContext.resume().catch(()=>{});
+      }
       stream = await navigator.mediaDevices.getUserMedia({ audio:true });
       dictationBase = input.value.trim();
-      draftFinal = '';
-      const recorder = new MediaRecorder(stream);
-      const session = {recorder, autoSend:false};
+      let recorder;
+      try { recorder=nativeRecorder(stream); }
+      catch {
+        fallbackContext ||= Context && new Context();
+        recorder=await pcmRecorder(stream,fallbackContext);
+      }
+      const session = {recorder, autoSend:false, language:voiceLanguage.value};
       activeRecording = session;
       const chunks = [];
-      let timer;
+      let timer, tick;
       let closed = false;
       function cleanup() {
         if(closed) return false;
         closed = true;
-        clearTimeout(timer);
+        clearTimeout(timer);clearInterval(tick);
         stream.getTracks().forEach(track => track.stop());
-        stopDraft();
         if(activeRecording === session) activeRecording = null;
         return true;
       }
       session.fail = () => {
         if (!cleanup()) return;
+        recorder.cancel?.();
         setBusy(false);
         addMessage('ai','Не вдалося записати голос. Спробуйте ще раз або напишіть текстом.');
       };
@@ -485,23 +537,32 @@ a{color:inherit;}
       recorder.addEventListener('error', session.fail);
       recorder.addEventListener('stop', () => {
         if (!cleanup()) return;
-        const blob = new Blob(chunks, {type:recorder.mimeType || 'audio/webm'});
+        // Some Safari versions leave MediaRecorder.mimeType blank; the
+        // actual recorded chunk then provides "audio/mp4".
+        const blob = new Blob(chunks, {type:recorder.mimeType || chunks[0]?.type || ''});
         if (!blob.size) {
           setBusy(false);
           addMessage('ai','Запис порожній. Спробуйте ще раз або напишіть текстом.');
           return;
         }
-        // No automatic chat call when the user simply presses the mic again
-        // or the 30-second recording cap expires.
-        transcribe(blob, session.autoSend);
+        // No automatic chat call when the mic is pressed for review or
+        // the 30-second recording cap expires.
+        transcribe(blob, session.autoSend, session.language);
       });
       recorder.start();
+      const started=Date.now();
+      const updateIndicator=()=>{
+        const elapsed=Math.min(30,Math.floor((Date.now()-started)/1000));
+        voiceIndicator.textContent='● Запис 0:'+String(elapsed).padStart(2,'0');
+      };
+      updateIndicator();
+      tick=setInterval(updateIndicator,250);
       timer = setTimeout(() => finishDictation(false), 30000);
       setBusy(false);
-      startDraft();
     } catch {
       if (activeRecording) { activeRecording.fail(); return; }
       stream?.getTracks().forEach(track => track.stop());
+      if(fallbackContext?.close) fallbackContext.close().catch(()=>{});
       setBusy(false);
       addMessage('ai','Не вдалося отримати доступ до мікрофона. Перевірте дозвіл у браузері або напишіть текстом.');
     }
