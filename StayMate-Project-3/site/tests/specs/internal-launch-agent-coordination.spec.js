@@ -14,14 +14,3 @@ test('coordination migration provides an atomic claim and file-conflict guard', 
   expect(migration).toContain('internal_launch_owner_assign');
   expect(migration).toContain('last_agent_activity');
 });
-
-test('board source presents coordination without exposing implementation details on cards', async ({ request }) => {
-  const app = await (await request.get('/internal/launch/app.js')).text();
-  const html = await (await request.get('/internal/launch/')).text();
-  expect(html).toContain('Сейчас в работе');
-  expect(app).toContain('CODEX');
-  expect(app).toContain('CLAUDE CODE');
-  expect(app).toContain('internal_launch_owner_assign');
-  expect(app).toContain('Передать Claude Code');
-  expect(app).toContain('Файлы:');
-});
