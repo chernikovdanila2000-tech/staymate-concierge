@@ -34,22 +34,25 @@ html[data-theme="dark"]{
   --input-bg:#111214;
 }
 *{box-sizing:border-box;}
+html,body{width:100%;max-width:100%;overflow-x:hidden;}
+@supports (overflow:clip){html,body{overflow-x:clip;}}
 body{margin:0; background:var(--bg); color:var(--ink); font-family:'Inter',sans-serif; display:flex; flex-direction:column; min-height:100vh;}
+@supports (height:100dvh){body{min-height:100dvh;}}
 h1,h2{font-family:'Space Grotesk',sans-serif;}
 a{color:inherit;}
-.top{display:flex; align-items:center; justify-content:space-between; padding:18px 24px; border-bottom:1px solid var(--line);}
+.top{display:flex; align-items:center; justify-content:space-between; gap:12px; min-width:0; padding:18px 24px; border-bottom:1px solid var(--line);}
 .logo{display:flex; align-items:center; gap:8px; font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:18px; text-decoration:none; color:var(--ink);}
 .logo-mark{width:10px; height:10px; border-radius:3px; background:var(--accent);}
-.top-back{font-size:13px; color:var(--muted); text-decoration:none;}
+.top-back{font-size:13px; color:var(--muted); text-decoration:none; min-width:0; overflow-wrap:anywhere; text-align:right;}
 .top-back:hover{color:var(--ink);}
 
-.wrap{max-width:var(--maxw); margin:0 auto; padding:0 20px; width:100%; flex:1; display:flex; flex-direction:column;}
+.wrap{max-width:var(--maxw); min-width:0; margin:0 auto; padding:0 20px; width:100%; flex:1; display:flex; flex-direction:column;}
 .ob-head{padding:28px 0 16px; text-align:center;}
 .ob-head h1{font-size:26px; margin:0 0 6px;}
 .ob-head p{color:var(--muted); font-size:14px; margin:0;}
 
-.ob-body{flex:1; overflow-y:auto; padding:8px 0 16px; display:flex; flex-direction:column; gap:12px;}
-.ob-msg{max-width:84%; padding:12px 16px; border-radius:var(--radius-m); font-size:14.5px; line-height:1.5; white-space:pre-wrap;}
+.ob-body{flex:1; min-width:0; max-width:100%; overflow-y:auto; overflow-x:hidden; padding:8px 0 16px; display:flex; flex-direction:column; gap:12px;}
+.ob-msg{max-width:84%; min-width:0; padding:12px 16px; border-radius:var(--radius-m); font-size:14.5px; line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere;}
 .ob-msg.user{align-self:flex-end; background:var(--accent); color:var(--accent-ink); border-bottom-right-radius:4px;}
 .ob-msg.ai{align-self:flex-start; background:var(--chat-ai-bg); color:var(--chat-ai-fg); border-bottom-left-radius:4px;}
 .ob-msg.pending{align-self:flex-start; color:var(--muted); font-style:italic; font-size:13px;}
@@ -58,40 +61,41 @@ a{color:inherit;}
 .ob-btn-decline{background:transparent; color:var(--ink-soft); border:1px solid var(--line-strong);}
 .ob-btn:disabled{opacity:.6; cursor:default;}
 
-.ob-foot{display:flex; gap:8px; padding:14px 0 22px; border-top:1px solid var(--line); background:var(--bg);}
+.ob-foot{display:flex; align-items:center; min-width:0; max-width:100%; gap:8px; padding:14px 0 22px; border-top:1px solid var(--line); background:var(--bg);}
 .ob-input{flex:1; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink); border-radius:100px; padding:13px 18px; font-size:14.5px; outline:none; font-family:inherit;}
 .ob-input:focus{border-color:var(--accent);}
 .ob-mic, .ob-send{width:46px; height:46px; border-radius:50%; border:none; cursor:pointer; display:flex; align-items:center; justify-content:center; flex-shrink:0;}
 .ob-mic{background:var(--surface); border:1px solid var(--line-strong); color:var(--ink-soft);}
 .ob-mic.rec{background:var(--warn); color:#fff; border-color:var(--warn);}
-.ob-input{min-width:0;}
+.ob-input{min-width:0;width:0;max-width:100%;}
+/* iOS Safari zooms focused inputs below 16px. Keep pinch zoom available. */
+@media (max-width:600px), (pointer:coarse){
+  .ob-input{font-size:16px;}
+}
 @media (max-width:420px){
   .ob-foot{gap:6px;}
-  .ob-input{padding:12px 14px;}
-  .ob-mic, .ob-send{width:42px; height:42px;}
+  .ob-input{padding:12px 12px;}
+  .ob-mic, .ob-send{width:44px; height:44px;}
 }
 .ob-send{background:var(--accent); color:var(--accent-ink);}
 .ob-send:disabled,.ob-mic:disabled{opacity:.5; cursor:default;}
 .ob-input:disabled{opacity:.72;cursor:not-allowed;}
 
 /* A conversion prompt is part of the conversation, never a modal or redirect. */
-.ob-conversion-card{align-self:stretch;position:relative;overflow:hidden;padding:24px;border-radius:22px;border:1px solid #407393;background:linear-gradient(145deg,#172d41,#122334 65%,#0d2030);color:#f0f8ff;box-shadow:0 14px 35px rgba(12,31,48,.22);}
+.ob-conversion-card{align-self:stretch;min-width:0;max-width:100%;overflow-wrap:anywhere;position:relative;overflow:hidden;padding:24px;border-radius:22px;border:1px solid #407393;background:linear-gradient(145deg,#172d41,#122334 65%,#0d2030);color:#f0f8ff;box-shadow:0 14px 35px rgba(12,31,48,.22);}
 .ob-conversion-card:focus-visible{outline:2px solid #36baf3;outline-offset:3px;}
 .ob-conversion-kicker{display:flex;align-items:center;gap:7px;color:#b0dfff;font-size:12px;line-height:1.5;font-weight:600;letter-spacing:.04em;}
 .ob-conversion-mark{display:inline-flex;align-items:center;justify-content:center;width:19px;height:19px;border:1px solid #73c9f7;border-radius:50%;color:#a1e3ff;font-weight:700;}
 .ob-conversion-card h2{margin:9px 0 8px;font-size:24px;line-height:1.2;letter-spacing:-.025em;}
 .ob-conversion-card p{margin:0 0 18px;color:#d4e3f0;font-size:14px;line-height:1.55;}
 .ob-conversion-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;}
-.ob-conversion-primary,.ob-conversion-secondary{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:12px 19px;border-radius:12px;font-family:inherit;font-size:15px;font-weight:700;line-height:1.3;text-decoration:none;text-align:center;}
-.ob-conversion-primary{background:#67d3ff;color:#092335;flex:1;box-shadow:0 5px 18px rgba(54,186,243,.18);}
+.ob-conversion-primary{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;min-width:0;max-width:100%;padding:12px 19px;border-radius:12px;font-family:inherit;font-size:15px;font-weight:700;line-height:1.3;text-decoration:none;text-align:center;background:#67d3ff;color:#092335;width:100%;box-shadow:0 5px 18px rgba(54,186,243,.18);}
 .ob-conversion-primary:hover{background:#a6e8ff;}
-.ob-conversion-secondary{color:#eef8ff;border:1px solid #64849c;font-size:13px;}
-.ob-conversion-secondary:hover{background:#254459;}
 .ob-conversion-actions a:focus-visible{outline:2px solid white;outline-offset:3px;}
-@media(max-width:500px){.ob-conversion-card{padding:19px 17px;}.ob-conversion-card h2{font-size:21px;}.ob-conversion-actions{flex-direction:column;align-items:stretch;}.ob-conversion-primary,.ob-conversion-secondary{width:100%;}}
+@media(max-width:500px){.ob-conversion-card{padding:19px 17px;}.ob-conversion-card h2{font-size:21px;}}
 
 
-.ob-fixed-plan{text-align:center; padding-bottom:18px; font-size:12.5px; color:var(--muted);}
+.ob-fixed-plan{text-align:center; min-width:0; max-width:100%; overflow-wrap:anywhere; padding-bottom:18px; font-size:12.5px; color:var(--muted);}
 .ob-fixed-plan a{color:var(--accent-text); text-decoration:underline;}
 </style>
 <link rel="stylesheet" href="stayai-brand.css?v=1">
@@ -122,7 +126,7 @@ a{color:inherit;}
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12h15M13 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </button>
   </div>
-  <div class="ob-fixed-plan">Готові почати? <a href="cabinet/">Підключити StayAI</a> · <a href="pricing.html">Тарифи</a></div>
+  <div class="ob-fixed-plan"><span id="obPlanLinks"><br>Готові почати? <a href="cabinet/">Підключити StayAI</a> · <a href="pricing.html">Тарифи</a></span></div>
 </div>
 
 <script>
@@ -183,14 +187,24 @@ a{color:inherit;}
   quotaHint.setAttribute('role','status');
   quotaHint.textContent = 'Безкоштовний демочат: 5 повідомлень загалом, до 3 з них можна надиктувати голосом.';
   const plan = document.querySelector('.ob-fixed-plan');
-  plan.prepend(quotaHint, document.createElement('br'));
+  const planLinks = document.getElementById('obPlanLinks');
+  plan.prepend(quotaHint);
 
   function setBusy(value) {
     busy = value;
+    const recording = isRecording();
     sendBtn.disabled = busy || exhausted;
     input.disabled = busy || exhausted;
+    input.readOnly = recording;
     micBtn.disabled = busy || exhausted || voiceExhausted;
-    input.placeholder = exhausted ? 'Демочат завершено' : 'Напишіть повідомлення...';
+    micBtn.classList.toggle('rec', recording);
+    micBtn.setAttribute('aria-pressed', String(recording));
+    micBtn.title = recording ? 'Завершити запис і переглянути текст' : 'Диктувати голосом';
+    micBtn.setAttribute('aria-label', micBtn.title);
+    sendBtn.title = recording ? 'Завершити запис і надіслати' : 'Надіслати';
+    sendBtn.setAttribute('aria-label', sendBtn.title);
+    input.placeholder = exhausted ? 'Демочат завершено' : recording ? 'Говоріть, потім натисніть →' : 'Напишіть повідомлення...';
+    planLinks.hidden = exhausted;
   }
   function showConversionCard({focus=false}={}) {
     if(!exhausted) return;
@@ -205,8 +219,7 @@ a{color:inherit;}
       card.innerHTML = '<div class="ob-conversion-kicker"><span class="ob-conversion-mark" aria-hidden="true">✓</span> ДЕМОЧАТ ЗАВЕРШЕНО</div>' +
         '<h2 id="obConversionTitle">Готові підключити StayAI?</h2>' +
         '<p>Ви використали 5 безкоштовних повідомлень. Оберіть тариф для свого бізнесу та підключіть AI-асистента, який відповідатиме клієнтам 24/7.</p>' +
-        '<div class="ob-conversion-actions"><a class="ob-conversion-primary" href="pricing.html">Обрати тариф <span aria-hidden="true">→</span></a>' +
-        '<a class="ob-conversion-secondary" href="cabinet/">Підключити StayAI</a></div>';
+        '<div class="ob-conversion-actions"><a class="ob-conversion-primary" href="pricing.html">Обрати тариф <span aria-hidden="true">→</span></a></div>';
     }
     body.appendChild(card);
     body.scrollTop=body.scrollHeight;
@@ -231,6 +244,10 @@ a{color:inherit;}
   function send(text) {
     text = (text || '').trim();
     if (!text || busy || exhausted || isRecording()) return;
+    if (text.length > 2000) {
+      addMessage('ai','Повідомлення задовге. Скоротіть його до 2000 символів.');
+      return;
+    }
     input.value = '';
     addMessage('user', text);
     setBusy(true);
@@ -259,19 +276,21 @@ a{color:inherit;}
       });
   }
 
-  sendBtn.addEventListener('click', () => send(input.value));
-  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') send(input.value); });
+  function requestSend() {
+    if (busy || exhausted) return;
+    if (isRecording()) finishDictation(true);
+    else send(input.value);
+  }
+  sendBtn.addEventListener('click', requestSend);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); requestSend(); }
+  });
 
-  // ---- Голос: перше натискання на мікрофон — диктування, друге — зупинка.
-  // Мову вибирати не треба. Поки людина говорить, браузер (де вміє —
-  // Safari, Chrome, Edge) одразу показує в полі чернетку тексту. Водночас
-  // іде запис; після зупинки сервер розпізнає весь запис, сам визначає
-  // мову й замінює чернетку точним текстом. Текст лише потрапляє в поле —
-  // людина може виправити його й сама натискає "надіслати".
+  // ---- Голос: мікрофон починає запис, стрілка завершує й надсилає його.
+  // Серверна транскрипція відбувається автоматично перед повідомленням чату,
+  // а повторне натискання мікрофона лишає текст для перегляду та редагування.
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-  let mediaRecorder = null;
-  let recordingTimer;
-  let audioChunks = [];
+  let activeRecording = null;
   let draftRec = null;
   let dictationBase = '';
   let draftFinal = '';
@@ -295,7 +314,7 @@ a{color:inherit;}
   }
 
   function isRecording() {
-    return !!(mediaRecorder && mediaRecorder.state === 'recording');
+    return activeRecording?.recorder.state === 'recording';
   }
 
   function startDraft() {
@@ -311,6 +330,7 @@ a{color:inherit;}
     }
     let sessionFinal = '';
     rec.onresult = (e) => {
+      if (draftRec !== rec || !isRecording()) return;
       let interim = '';
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const piece = e.results[i][0].transcript;
@@ -322,6 +342,7 @@ a{color:inherit;}
     // the final server text still work, so errors here are ignored.
     rec.onerror = () => {};
     rec.onend = () => {
+      if (draftRec !== rec) return;
       draftFinal = (draftFinal + ' ' + sessionFinal).replace(/\s+/g, ' ').trim();
       // Safari ends recognition after a pause; keep the preview going while
       // the person is still recording.
@@ -333,9 +354,11 @@ a{color:inherit;}
       }
     };
     try {
-      rec.start();
       draftRec = rec;
-    } catch (e) {}
+      rec.start();
+    } catch (e) {
+      if (draftRec === rec) draftRec = null;
+    }
   }
 
   function stopDraft() {
@@ -374,80 +397,119 @@ a{color:inherit;}
     return new Blob([data],{type:'audio/wav'});
   }
 
-  async function transcribe(blob) {
-    if(exhausted || voiceExhausted) return;
+  async function transcribe(blob, autoSend) {
+    if(exhausted || voiceExhausted) { setBusy(false); return; }
     setBusy(true);
-    micBtn.disabled = true;
     const pending = addMessage('pending', 'Розпізнаю голос…');
-    const form = new FormData();
-    try { form.append('audio', await demoWav(blob), 'voice.wav'); } catch {
-      pending.remove();setBusy(false);
-      addMessage('ai','Не вдалося підготувати запис. Напишіть повідомлення текстом або спробуйте ще раз.');
-      return;
-    }
-    if(visitorId) form.append('visitorId',visitorId);
-    form.append('sessionId',sessionId);
-    const finish = () => {
+    let recognized = false;
+    const showFailure = (error) => {
+      // Preserve the local editable draft, but don't auto-send a partial
+      // recognizer guess if the authoritative server transcription failed.
+      if (autoSend || input.value.trim() === dictationBase) {
+        addMessage('ai', error || 'Не вдалося розпізнати голос. Перевірте текст або спробуйте ще раз.');
+      }
+    };
+    try {
+      const form = new FormData();
+      let wav;
+      try { wav = await demoWav(blob); }
+      catch {
+        addMessage('ai','Не вдалося підготувати запис. Напишіть повідомлення текстом або спробуйте ще раз.');
+        return;
+      }
+      form.append('audio', wav, 'voice.wav');
+      if(visitorId) form.append('visitorId',visitorId);
+      form.append('sessionId',sessionId);
+      const response = await fetch(API_BASE_URL + '/api/onboarding-voice', { method:'POST', body:form });
+      const data = await response.json();
+      applyQuota(data);
+      if (data?.reason) {
+        addMessage('ai', data.error || 'Голосовий ввід зараз недоступний. Спробуйте написати текстом.');
+      } else if (response.ok && typeof data?.text === 'string' && data.text.trim()) {
+        showInInput(data.text.trim());
+        recognized = true;
+      } else {
+        showFailure(data?.error);
+      }
+    } catch {
+      showFailure();
+    } finally {
       pending.remove();
       setBusy(false);
-      input.focus();
-      input.setSelectionRange(input.value.length, input.value.length);
-    };
-    fetch(API_BASE_URL + '/api/onboarding-voice', { method: 'POST', body: form })
-      .then((res) => res.json())
-      .then((data) => {
-        applyQuota(data);
-        if (data && data.reason) {
-          addMessage('ai',data.error);
-        } else if (data && data.text) {
-          showInInput(data.text);
-        } else if (input.value.trim() === dictationBase) {
-          // Nothing usable from the draft either — tell the person.
-          addMessage('ai', (data && data.error) || 'Не вдалося розпізнати голос. Спробуйте ще раз або напишіть текстом.');
-        }
-        finish();
-        showConversionCard({focus:true});
-      })
-      .catch(() => {
-        if (input.value.trim() === dictationBase) {
-          addMessage('ai', 'Не вдалося розпізнати голос. Спробуйте ще раз або напишіть текстом.');
-        }
-        finish();
-      });
+      if (exhausted) showConversionCard({focus:true});
+      else if (recognized && autoSend) send(input.value);
+    }
   }
 
-  function startDictation() {
-    if(busy || exhausted || voiceExhausted) return;
-    navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => {
-      audioChunks = [];
+  function finishDictation(autoSend) {
+    if (busy || exhausted || !isRecording()) return;
+    const session = activeRecording;
+    session.autoSend = autoSend;
+    // Stop is asynchronous on real browsers. Block further presses and keep
+    // late speech-recognizer events from overwriting the server's transcript.
+    setBusy(true);
+    stopDraft();
+    try { session.recorder.stop(); }
+    catch { session.fail(); }
+  }
+
+  async function startDictation() {
+    if (busy || exhausted || voiceExhausted || isRecording()) return;
+    setBusy(true);
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio:true });
       dictationBase = input.value.trim();
       draftFinal = '';
-      mediaRecorder = new MediaRecorder(stream);
-      mediaRecorder.addEventListener('dataavailable', (e) => { if (e.data.size) audioChunks.push(e.data); });
-      mediaRecorder.addEventListener('stop', () => {
-        clearTimeout(recordingTimer);
-        stream.getTracks().forEach((t) => t.stop());
+      const recorder = new MediaRecorder(stream);
+      const session = {recorder, autoSend:false};
+      activeRecording = session;
+      const chunks = [];
+      let timer;
+      let closed = false;
+      function cleanup() {
+        if(closed) return false;
+        closed = true;
+        clearTimeout(timer);
+        stream.getTracks().forEach(track => track.stop());
         stopDraft();
-        micBtn.classList.remove('rec');
-        const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
-        if (!blob.size) return;
-        transcribe(blob);
+        if(activeRecording === session) activeRecording = null;
+        return true;
+      }
+      session.fail = () => {
+        if (!cleanup()) return;
+        setBusy(false);
+        addMessage('ai','Не вдалося записати голос. Спробуйте ще раз або напишіть текстом.');
+      };
+      recorder.addEventListener('dataavailable', (e) => { if (!closed && e.data.size) chunks.push(e.data); });
+      recorder.addEventListener('error', session.fail);
+      recorder.addEventListener('stop', () => {
+        if (!cleanup()) return;
+        const blob = new Blob(chunks, {type:recorder.mimeType || 'audio/webm'});
+        if (!blob.size) {
+          setBusy(false);
+          addMessage('ai','Запис порожній. Спробуйте ще раз або напишіть текстом.');
+          return;
+        }
+        // No automatic chat call when the user simply presses the mic again
+        // or the 30-second recording cap expires.
+        transcribe(blob, session.autoSend);
       });
-      mediaRecorder.start();
-      recordingTimer = setTimeout(() => { if(isRecording()) mediaRecorder.stop(); },30000);
-      micBtn.classList.add('rec');
+      recorder.start();
+      timer = setTimeout(() => finishDictation(false), 30000);
+      setBusy(false);
       startDraft();
-    }).catch(() => {
-      addMessage('ai', 'Не вдалося отримати доступ до мікрофона. Перевірте дозвіл у браузері або напишіть текстом.');
-    });
+    } catch {
+      if (activeRecording) { activeRecording.fail(); return; }
+      stream?.getTracks().forEach(track => track.stop());
+      setBusy(false);
+      addMessage('ai','Не вдалося отримати доступ до мікрофона. Перевірте дозвіл у браузері або напишіть текстом.');
+    }
   }
 
   micBtn.addEventListener('click', () => {
-    if (isRecording()) {
-      mediaRecorder.stop();
-    } else {
-      startDictation();
-    }
+    if (isRecording()) finishDictation(false);
+    else startDictation();
   });
 
   // ---- Перше повідомлення, якщо гість уже щось написав на головній сторінці ----
@@ -462,6 +524,7 @@ a{color:inherit;}
     setBusy(false);
     showConversionCard();
   } else {
+    setBusy(false);
     addMessage('ai', 'Привіт! Я консультант StayAI. Розкажіть, яким бізнесом ви займаєтесь, — і я поясню, як StayAI відповідатиме саме вашим клієнтам.');
     if (firstMessage) send(firstMessage);
   }
