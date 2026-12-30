@@ -211,6 +211,14 @@ td.del-col button{background:none; border:none; color:var(--warn); font-size:18p
 .chats-filter{display:flex; gap:10px; flex-wrap:wrap; margin:6px 0 14px;}
 .chats-filter select,.chats-filter input{flex:1 1 180px; min-width:0;}
 .esc-badge.chat-channel{background:var(--surface); border:1px solid var(--line); color:var(--ink);}
+.rem-row{border:1px solid var(--line); border-radius:var(--radius-s); padding:12px 16px; margin-bottom:10px;}
+.rem-row-head{display:flex; justify-content:space-between; gap:10px; align-items:center; flex-wrap:wrap;}
+.rem-row-text{font-size:13.5px; margin-top:8px; white-space:pre-wrap; color:var(--ink);}
+.rem-row .rem-cancel{font-size:12px; padding:6px 12px;}
+.esc-badge.rem-scheduled{background:var(--accent-soft); color:var(--accent-text);}
+.esc-badge.rem-sent{background:var(--surface); border:1px solid var(--line); color:var(--ink);}
+.esc-badge.rem-failed{background:rgba(220,60,60,.15); color:#e66;}
+.esc-badge.rem-cancelled{background:var(--surface); color:var(--muted);}
 .chat-row-preview{font-size:13.5px; color:var(--ink-soft); margin-top:6px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
 .esc-chat{max-height:320px; overflow-y:auto; margin-top:14px; padding:14px; background:var(--bg); border-radius:var(--radius-s); border:1px solid var(--line);}
 .esc-msg{max-width:82%; padding:9px 13px; border-radius:14px; font-size:13.5px; line-height:1.45; margin-bottom:8px; clear:both;}
@@ -433,6 +441,7 @@ footer{border-top:1px solid var(--line); padding:32px 0;}
       <button class="dash-tab" type="button" data-tab="channels" data-i18n="dash.tab.channels">Канали</button>
       <button class="dash-tab" type="button" data-tab="bookings" data-i18n="dash.tab.bookings">Броні</button>
       <button class="dash-tab" type="button" data-tab="chats" data-i18n="dash.tab.chats">Переписки</button>
+      <button class="dash-tab" type="button" data-tab="reminders" data-i18n="dash.tab.reminders">Нагадування</button>
       <button class="dash-tab" type="button" data-tab="escalations"><span data-i18n="dash.tab.escalations">Ескалації</span><span class="esc-tab-badge hidden" id="escTabBadge">0</span></button>
     </div>
 
@@ -794,6 +803,36 @@ footer{border-top:1px solid var(--line); padding:32px 0;}
     </div>
     </div><!-- /tabChats -->
 
+    <div id="tabReminders" class="hidden">
+    <div class="card">
+      <h2 data-i18n="rem.title">Нагадування</h2>
+      <p class="hint" data-i18n="rem.hint">Напишіть нагадування клієнту — ваш бот сам надішле його в Telegram або Viber у вказаний час. Отримати його можуть клієнти, які вже писали вашому боту.</p>
+      <div class="field">
+        <label for="remRecipient" data-i18n="rem.recipient">Кому</label>
+        <select id="remRecipient"></select>
+      </div>
+      <div class="field">
+        <label for="remWhen" data-i18n="rem.when">Коли надіслати</label>
+        <input type="datetime-local" id="remWhen">
+      </div>
+      <div class="field">
+        <label for="remText" data-i18n="rem.text">Текст</label>
+        <textarea id="remText" maxlength="1000" data-i18n-ph="rem.text.ph" placeholder="Наприклад: Нагадуємо, ваше заняття завтра о 10:00. Посилання на урок: …" style="min-height:90px;"></textarea>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn-primary" id="remCreate" data-i18n="rem.create">Запланувати</button>
+        <span class="msg" id="remMsg" role="status"></span>
+      </div>
+      <p class="hint hidden" id="remNoRecipients" data-i18n="rem.noRecipients">Поки немає клієнтів, яким бот може написати. Щойно хтось напише вашому боту в Telegram чи Viber — його можна буде обрати тут.</p>
+    </div>
+    <div class="card">
+      <h2 data-i18n="rem.listTitle">Заплановані й надіслані</h2>
+      <div id="remList"></div>
+      <p id="remLoadError" class="msg error hidden" role="alert"></p>
+      <p class="hint rooms-empty hidden" id="remEmptyHint" data-i18n="rem.empty">Нагадувань поки немає.</p>
+    </div>
+    </div><!-- /tabReminders -->
+
     <div id="tabEscalations" class="hidden">
     <div class="card">
       <h2 data-i18n="esc.title">Ескалації</h2>
@@ -971,7 +1010,7 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
       "loading.checking":"Завантаження кабінету…","loading.error":"Не вдалося завантажити дані. Перевірте інтернет-з'єднання.","loading.retry":"Спробувати знову",
 
       "dash.lede":"Тут ви керуєте даними, які бачить і використовує ШІ-адміністратор у всіх підключених каналах.",
-      "dash.tab.overview":"Огляд","dash.tab.channels":"Канали","dash.tab.bookings":"Броні","dash.tab.escalations":"Ескалації","dash.tab.chats":"Переписки",
+      "dash.tab.overview":"Огляд","dash.tab.channels":"Канали","dash.tab.bookings":"Броні","dash.tab.escalations":"Ескалації","dash.tab.chats":"Переписки","dash.tab.reminders":"Нагадування","rem.title":"Нагадування","rem.hint":"Напишіть нагадування клієнту — ваш бот сам надішле його в Telegram або Viber у вказаний час. Отримати його можуть клієнти, які вже писали вашому боту.","rem.recipient":"Кому","rem.when":"Коли надіслати","rem.text":"Текст","rem.text.ph":"Наприклад: Нагадуємо, ваше заняття завтра о 10:00. Посилання на урок: …","rem.create":"Запланувати","rem.created":"Заплановано.","rem.noRecipients":"Поки немає клієнтів, яким бот може написати. Щойно хтось напише вашому боту в Telegram чи Viber — його можна буде обрати тут.","rem.listTitle":"Заплановані й надіслані","rem.empty":"Нагадувань поки немає.","rem.client":"Клієнт","rem.cancel":"Скасувати","rem.status.scheduled":"Заплановано","rem.status.sending":"Надсилається","rem.status.sent":"Надіслано","rem.status.failed":"Не надіслано","rem.status.cancelled":"Скасовано","rem.err.recipient":"Оберіть клієнта.","rem.err.when":"Вкажіть дату й час.","rem.err.text":"Напишіть текст нагадування.","rem.loadError":"Не вдалося завантажити нагадування.",
       "chats.title":"Переписки","chats.hint":"Усі розмови клієнтів з ботом у всіх каналах. Нові — зверху.","chats.allChannels":"Усі канали","chats.website":"Сайт","chats.search":"Пошук за останнім повідомленням","chats.refresh":"Оновити","chats.empty":"Переписок поки немає — вони з'являться, щойно клієнти напишуть боту.","chats.noMatch":"Нічого не знайдено.","chats.modal.title":"Переписка","chats.msgs":"повідом.","chats.from.guest":"Клієнт","chats.from.bot":"Бот","chats.from.owner":"Ви","chats.loadError":"Не вдалося завантажити переписки. Спробуйте ще раз.","chats.chat":"чат",
 
       "esc.title":"Ескалації","esc.hint":"Звернення гостей, з якими ШІ-адміністратор не впорався сам і передав вам — тут ви бачите весь діалог і можете відповісти гостю напряму.",
@@ -1193,7 +1232,7 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
       "loading.checking":"Loading your cabinet…","loading.error":"Couldn't load your data. Check your internet connection.","loading.retry":"Try again",
 
       "dash.lede":"Here you manage the data the AI administrator sees and uses across every connected channel.",
-      "dash.tab.overview":"Overview","dash.tab.channels":"Channels","dash.tab.bookings":"Bookings","dash.tab.escalations":"Escalations","dash.tab.chats":"Conversations",
+      "dash.tab.overview":"Overview","dash.tab.channels":"Channels","dash.tab.bookings":"Bookings","dash.tab.escalations":"Escalations","dash.tab.chats":"Conversations","dash.tab.reminders":"Reminders","rem.title":"Reminders","rem.hint":"Write a reminder for a customer and your bot sends it on Telegram or Viber at the time you choose. Only customers who have already written to your bot can receive it.","rem.recipient":"To","rem.when":"Send at","rem.text":"Text","rem.text.ph":"For example: A reminder that your lesson is tomorrow at 10:00. Lesson link: …","rem.create":"Schedule","rem.created":"Scheduled.","rem.noRecipients":"No customers your bot can write to yet. As soon as someone messages your bot on Telegram or Viber, you can pick them here.","rem.listTitle":"Scheduled and sent","rem.empty":"No reminders yet.","rem.client":"Customer","rem.cancel":"Cancel","rem.status.scheduled":"Scheduled","rem.status.sending":"Sending","rem.status.sent":"Sent","rem.status.failed":"Not sent","rem.status.cancelled":"Cancelled","rem.err.recipient":"Choose a customer.","rem.err.when":"Choose a date and time.","rem.err.text":"Write the reminder text.","rem.loadError":"Could not load reminders.",
       "chats.title":"Conversations","chats.hint":"Every customer conversation with the bot across all channels. Newest first.","chats.allChannels":"All channels","chats.website":"Website","chats.search":"Search the latest message","chats.refresh":"Refresh","chats.empty":"No conversations yet — they appear as soon as customers message the bot.","chats.noMatch":"Nothing found.","chats.modal.title":"Conversation","chats.msgs":"msgs","chats.from.guest":"Customer","chats.from.bot":"Bot","chats.from.owner":"You","chats.loadError":"Could not load conversations. Please try again.","chats.chat":"chat",
 
       "esc.title":"Escalations","esc.hint":"Guest requests the AI administrator couldn't handle on its own and passed to you — you can see the whole conversation here and reply to the guest directly.",
@@ -2359,6 +2398,8 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
       document.getElementById('tabBookings').classList.toggle('hidden', tab !== 'bookings');
       document.getElementById('tabEscalations').classList.toggle('hidden', tab !== 'escalations');
       document.getElementById('tabChats').classList.toggle('hidden', tab !== 'chats');
+      document.getElementById('tabReminders').classList.toggle('hidden', tab !== 'reminders');
+      if (tab === 'reminders' && currentProperty) fetchReminders();
       if (tab === 'chats' && currentProperty) fetchChats();
       if (tab === 'escalations' && currentProperty) fetchEscalations();
     });
@@ -2444,6 +2485,118 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
   document.getElementById('chatsRefresh').addEventListener('click', () => { if (currentProperty) fetchChats(); });
   document.getElementById('chatModalClose').addEventListener('click', () => document.getElementById('chatModal').classList.add('hidden'));
   document.getElementById('chatModal').addEventListener('click', (e) => { if (e.target.id === 'chatModal') e.target.classList.add('hidden'); });
+
+  // ---- Нагадування: власник пише текст і час, бот надсилає клієнту в
+  // Telegram/Viber. Сервер дозволяє лише клієнтів, які вже писали боту. ----
+  let reminders = [];
+  let reminderRecipients = [];
+  function recipientLabel(r, lang) {
+    const who = r.name || (t('rem.client', lang) + ' ' + String(r.chatId || r.chat_id).slice(-6));
+    return who + ' · ' + chatChannelLabel(r.channel, lang);
+  }
+  function defaultReminderTime() {
+    const d = new Date(Date.now() + 60 * 60 * 1000);
+    d.setMinutes(0, 0, 0);
+    const pad = (n) => String(n).padStart(2, '0');
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+  async function fetchReminders() {
+    const errorNode = document.getElementById('remLoadError');
+    errorNode.classList.add('hidden');
+    try {
+      const headers = await authHeader();
+      const response = await fetch(API_BASE_URL + '/api/reminders?propertyId=' + encodeURIComponent(currentProperty.property_id), { headers });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'HTTP ' + response.status);
+      reminders = Array.isArray(result.reminders) ? result.reminders : [];
+      reminderRecipients = Array.isArray(result.recipients) ? result.recipients : [];
+      renderReminderForm();
+      renderRemindersList();
+    } catch (error) {
+      console.error('[reminders] load failed:', error);
+      document.getElementById('remEmptyHint').classList.add('hidden');
+      errorNode.textContent = error.message || t('rem.loadError', getLang());
+      errorNode.classList.remove('hidden');
+    }
+  }
+  function renderReminderForm() {
+    const lang = getLang();
+    const select = document.getElementById('remRecipient');
+    const previous = select.value;
+    select.innerHTML = reminderRecipients.map((r) => {
+      const value = r.channel + '|' + r.chatId;
+      const hint = r.preview ? ' — ' + r.preview.slice(0, 40) : '';
+      return `<option value="${escapeHtml(value)}">${escapeHtml(recipientLabel(r, lang) + hint)}</option>`;
+    }).join('');
+    if (previous) select.value = previous;
+    const none = !reminderRecipients.length;
+    document.getElementById('remNoRecipients').classList.toggle('hidden', !none);
+    document.getElementById('remCreate').disabled = none;
+    const when = document.getElementById('remWhen');
+    if (!when.value) when.value = defaultReminderTime();
+  }
+  function renderRemindersList() {
+    const lang = getLang();
+    const list = document.getElementById('remList');
+    document.getElementById('remEmptyHint').classList.toggle('hidden', reminders.length > 0);
+    list.innerHTML = reminders.map((r) => `
+      <div class="rem-row" data-id="${escapeHtml(String(r.id))}">
+        <div class="rem-row-head">
+          <div class="esc-row-badges">
+            <span class="esc-badge rem-${escapeHtml(r.status)}">${escapeHtml(t('rem.status.' + r.status, lang))}</span>
+            <span class="hint" style="font-size:12px;">${escapeHtml(recipientLabel(r, lang))} · ${escapeHtml(formatChatTime(r.status === 'sent' && r.sent_at ? r.sent_at : r.send_at))}</span>
+          </div>
+          ${r.status === 'scheduled' ? `<button type="button" class="btn-secondary rem-cancel" data-id="${escapeHtml(String(r.id))}">${escapeHtml(t('rem.cancel', lang))}</button>` : ''}
+        </div>
+        <div class="rem-row-text">${escapeHtml(r.text)}</div>
+        ${r.status === 'failed' && r.error ? `<p class="hint" style="margin-top:6px; color:#e66;">${escapeHtml(r.error)}</p>` : ''}
+      </div>`).join('');
+    list.querySelectorAll('.rem-cancel').forEach((btn) => btn.addEventListener('click', () => cancelReminder(btn.dataset.id, btn)));
+  }
+  async function postReminders(path, payload) {
+    const headers = { ...(await authHeader()), 'Content-Type': 'application/json' };
+    const response = await fetch(API_BASE_URL + path, { method: 'POST', headers, body: JSON.stringify({ propertyId: currentProperty.property_id, ...payload }) });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || 'HTTP ' + response.status);
+    return result;
+  }
+  document.getElementById('remCreate').addEventListener('click', async () => {
+    const lang = getLang();
+    const msg = document.getElementById('remMsg');
+    const [channel, chatId] = (document.getElementById('remRecipient').value || '').split('|');
+    const whenValue = document.getElementById('remWhen').value;
+    const text = document.getElementById('remText').value.trim();
+    msg.className = 'msg error';
+    if (!channel || !chatId) { msg.textContent = t('rem.err.recipient', lang); return; }
+    if (!whenValue) { msg.textContent = t('rem.err.when', lang); return; }
+    if (!text) { msg.textContent = t('rem.err.text', lang); return; }
+    const btn = document.getElementById('remCreate');
+    btn.disabled = true;
+    try {
+      await postReminders('/api/reminders', { channel, chatId, text, sendAt: new Date(whenValue).toISOString() });
+      document.getElementById('remText').value = '';
+      msg.className = 'msg ok';
+      msg.textContent = t('rem.created', lang);
+      setTimeout(() => { msg.textContent = ''; }, 3000);
+      await fetchReminders();
+    } catch (error) {
+      msg.textContent = error.message;
+    } finally {
+      btn.disabled = !reminderRecipients.length;
+    }
+  });
+  async function cancelReminder(id, btn) {
+    btn.disabled = true;
+    try {
+      await postReminders('/api/reminders/cancel', { id });
+      await fetchReminders();
+    } catch (error) {
+      btn.disabled = false;
+      const errorNode = document.getElementById('remLoadError');
+      errorNode.textContent = error.message;
+      errorNode.classList.remove('hidden');
+    }
+  }
 
   // ---- Ескалації: звернення, які ШІ-адміністратор не зміг вирішити сам і
   // передав живій людині (escalate_to_human у tools.js на бекенді). Власник

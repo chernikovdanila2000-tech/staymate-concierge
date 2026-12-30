@@ -1157,3 +1157,59 @@ test.describe('Dashboard — Conversations tab', () => {
     await expect(page.locator('#chatsEmptyHint')).toContainText('Переписок поки немає');
   });
 });
+
+test.describe('Dashboard — Reminders tab', () => {
+  const baseSession = { user: { id: 'u1', email: 'user@example.com', created_at: new Date().toISOString() } };
+  const baseProperty = {
+    property_id: 'p1', hotel_name: 'Школа', business_type: 'Мовна школа', subscription_status: 'active', subscription_plan: 'pro',
+    subscription_active_until: new Date(Date.now() + 28 * 86400000).toISOString(),
+  };
+  const conversations = [
+    { property_id: 'p1', channel: 'telegram', chat_id: '555001', updated_at: '2026-12-30T09:00:00Z', messages: [{ role: 'user', content: 'Запишіть на пробний урок' }] },
+    { property_id: 'p1', channel: 'instagram', chat_id: '777002', updated_at: '2026-12-30T11:00:00Z', messages: [{ role: 'user', content: 'Привіт з Instagram' }] },
+  ];
+
+  test('offers only customers the bot may write to first, and schedules then cancels a reminder', async ({ page }) => {
+    await installBackendMock(page, { session: baseSession, property: baseProperty, conversations });
+    await page.goto('/cabinet/');
+    await expect(page.locator('#dashScreen')).not.toHaveClass(/hidden/, { timeout: 5000 });
+    await page.click('.dash-tab[data-tab="reminders"]');
+    const options = page.locator('#remRecipient option');
+    await expect(options).toHaveCount(1);
+    await expect(options.first()).toContainText('Telegram');
+    await expect(page.locator('#remWhen')).not.toHaveValue('');
+    await page.fill('#remText', 'Нагадуємо: пробний урок завтра о 10:00');
+    await page.click('#remCreate');
+    await expect(page.locator('#remMsg')).toContainText('Заплановано');
+    const row = page.locator('#remList .rem-row');
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText('пробний урок завтра');
+    await expect(row.locator('.esc-badge')).toContainText('Заплановано');
+    await row.locator('.rem-cancel').click();
+    await expect(row.locator('.esc-badge')).toContainText('Скасовано');
+    await expect(row.locator('.rem-cancel')).toHaveCount(0);
+  });
+
+  test('empty text and a past time are refused with a clear message', async ({ page }) => {
+    await installBackendMock(page, { session: baseSession, property: baseProperty, conversations });
+    await page.goto('/cabinet/');
+    await expect(page.locator('#dashScreen')).not.toHaveClass(/hidden/, { timeout: 5000 });
+    await page.click('.dash-tab[data-tab="reminders"]');
+    await page.click('#remCreate');
+    await expect(page.locator('#remMsg')).toContainText('Напишіть текст');
+    await page.fill('#remText', 'Текст');
+    await page.fill('#remWhen', '2020-01-01T10:00');
+    await page.click('#remCreate');
+    await expect(page.locator('#remMsg')).toContainText('минув');
+    await expect(page.locator('#remList .rem-row')).toHaveCount(0);
+  });
+
+  test('without customers who wrote to the bot, explains why nothing can be scheduled', async ({ page }) => {
+    await installBackendMock(page, { session: baseSession, property: baseProperty, conversations: [conversations[1]] });
+    await page.goto('/cabinet/');
+    await expect(page.locator('#dashScreen')).not.toHaveClass(/hidden/, { timeout: 5000 });
+    await page.click('.dash-tab[data-tab="reminders"]');
+    await expect(page.locator('#remNoRecipients')).toBeVisible();
+    await expect(page.locator('#remCreate')).toBeDisabled();
+  });
+});

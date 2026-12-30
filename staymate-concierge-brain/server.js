@@ -43,6 +43,7 @@ const {
 } = require('./channels');
 const { getHistory, saveHistory } = require('./conversations');
 const { summarizeConversations, visibleMessages } = require('./conversation-view');
+const { REMINDER_CHANNELS, MISSING_TABLE: REMINDERS_MISSING_TABLE, validateReminderInput, runDueReminders, createSupabaseReminderRepo } = require('./reminders');
 const { isConversationTakenOver, resolveConversationEscalations } = require('./takeover');
 const { MAX_AUDIO_BYTES, transcribeAudio } = require('./transcription');
 const { runOnboardingTurn } = require('./onboarding');
@@ -737,6 +738,50 @@ async function resolveMessengerConnection(pageId) {
   }
 
   return null;
+}
+
+// Names of customers who wrote to the bot, so the owner can tell who is who
+// in the cabinet. Best-effort: never blocks or breaks a reply.
+let chatContactsUnavailable = false;
+function rememberChatContact(propertyId, channel, chatId, name) {
+  const clean = String(name || '').trim().slice(0, 120);
+  if (!clean || chatContactsUnavailable || !propertyId || chatId == null) return;
+  supabase
+    .from('chat_contacts')
+    .upsert({ property_id: propertyId, channel, chat_id: String(chatId), name: clean, updated_at: new Date().toISOString() },
+      { onConflict: 'property_id,channel,chat_id' })
+    .then(({ error }) => {
+      if (error && error.code === REMINDERS_MISSING_TABLE) chatContactsUnavailable = true;
+      else if (error) console.error('[chat_contacts] save failed:', error.code || 'DATABASE_ERROR');
+    }, () => {});
+}
+
+const REMINDER_CHECK_INTERVAL_MS = 60 * 1000;
+let remindersUnavailableLogged = false;
+async function runReminderChecks() {
+  try {
+    const results = await runDueReminders({
+      repo: createSupabaseReminderRepo(supabase),
+      send: (propertyId, channel, chatId, text) => sendReplyThroughChannel(propertyId, channel, chatId, text),
+      canSend: async (propertyId) => {
+        const property = await getProperty(propertyId);
+        return Boolean(property && computeAccess(property).allowed);
+      },
+      onSent: async (reminder) => {
+        const history = await getHistory(reminder.property_id, reminder.channel, reminder.chat_id);
+        history.push({ role: 'assistant', content: reminder.text, from_owner: true, reminder: true });
+        await saveHistory(reminder.property_id, reminder.channel, reminder.chat_id, history);
+      },
+    });
+    if (results.length) console.log('[reminders] processed:', results.map((r) => r.status).join(','));
+  } catch (error) {
+    if (error && error.code === REMINDERS_MISSING_TABLE) {
+      if (!remindersUnavailableLogged) console.warn('[reminders] table missing — run reminders-migration.sql in Supabase');
+      remindersUnavailableLogged = true;
+      return;
+    }
+    console.error('[reminders] check failed:', error?.code || error?.message || 'UNEXPECTED_ERROR');
+  }
 }
 
 /**
@@ -2296,6 +2341,95 @@ const server =
         return;
       }
 
+      // Reminders the owner schedules for a customer who already chats with
+      // the business's Telegram/Viber bot. Same owner check as escalations.
+      if (req.method === 'OPTIONS' && ['/api/reminders', '/api/reminders/cancel'].includes(requestUrl.pathname)) {
+        res.writeHead(204, {
+          'Access-Control-Allow-Origin': '*',
+          'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+          'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+        });
+        return res.end();
+      }
+
+      if (['/api/reminders', '/api/reminders/cancel'].includes(requestUrl.pathname) && ['GET', 'POST'].includes(req.method)) {
+        const cors = { 'Access-Control-Allow-Origin': '*' };
+        const notReady = () => sendJson(res, 503, { error: 'Нагадування ще не ввімкнено в базі. Виконайте reminders-migration.sql у Supabase.' }, cors);
+        (async () => {
+          let body = {};
+          if (req.method === 'POST') {
+            try { body = JSON.parse((await readBody(req)) || '{}'); } catch { return sendJson(res, 400, { error: 'Некоректний JSON.' }, cors); }
+          }
+          const propertyId = String((req.method === 'GET' ? requestUrl.searchParams.get('propertyId') : body.propertyId) || '').trim();
+          if (!propertyId) return sendJson(res, 400, { error: 'Потрібен propertyId.' }, cors);
+          try {
+            await requireOwnedProperty(req, propertyId);
+          } catch (authError) {
+            return sendJson(res, authError.status || 401, { error: authError.message }, cors);
+          }
+
+          if (req.method === 'GET' && requestUrl.pathname === '/api/reminders') {
+            const [remindersResult, convResult, contactsResult] = await Promise.all([
+              supabase.from('reminders').select('id, channel, chat_id, text, send_at, status, sent_at, error, created_at')
+                .eq('property_id', propertyId).order('send_at', { ascending: false }).limit(200),
+              supabase.from('conversations').select('channel, chat_id, messages, updated_at')
+                .eq('property_id', propertyId).in('channel', REMINDER_CHANNELS).order('updated_at', { ascending: false }).limit(300),
+              supabase.from('chat_contacts').select('channel, chat_id, name').eq('property_id', propertyId),
+            ]);
+            if (remindersResult.error) {
+              if (remindersResult.error.code === REMINDERS_MISSING_TABLE) return notReady();
+              console.error('[reminders] list failed:', remindersResult.error.code || 'DATABASE_ERROR');
+              return sendJson(res, 500, { error: 'Не вдалося завантажити нагадування.' }, cors);
+            }
+            const names = new Map((contactsResult.data || []).map((c) => [c.channel + ':' + c.chat_id, c.name]));
+            const recipients = summarizeConversations(convResult.data || []).map((c) => ({
+              channel: c.channel, chatId: c.chatId, name: names.get(c.channel + ':' + c.chatId) || null, preview: c.preview, updatedAt: c.updatedAt,
+            }));
+            const reminders = (remindersResult.data || []).map((r) => ({ ...r, name: names.get(r.channel + ':' + r.chat_id) || null }));
+            return sendJson(res, 200, { reminders, recipients }, cors);
+          }
+
+          if (req.method === 'POST' && requestUrl.pathname === '/api/reminders') {
+            const check = validateReminderInput(body);
+            if (!check.ok) return sendJson(res, 400, { error: check.error }, cors);
+            const { channel, chatId, text, sendAt } = check.value;
+            // Only customers who already wrote to this business's bot.
+            const { data: conv, error: convError } = await supabase.from('conversations').select('chat_id')
+              .eq('property_id', propertyId).eq('channel', channel).eq('chat_id', chatId).maybeSingle();
+            if (convError) return sendJson(res, 500, { error: 'Не вдалося перевірити клієнта.' }, cors);
+            if (!conv) return sendJson(res, 400, { error: 'Цей клієнт ще не писав вашому боту, тож бот не може написати йому першим.' }, cors);
+            const { data, error } = await supabase.from('reminders')
+              .insert({ property_id: propertyId, channel, chat_id: chatId, text, send_at: sendAt })
+              .select('id, channel, chat_id, text, send_at, status, sent_at, error, created_at').single();
+            if (error) {
+              if (error.code === REMINDERS_MISSING_TABLE) return notReady();
+              console.error('[reminders] create failed:', error.code || 'DATABASE_ERROR');
+              return sendJson(res, 500, { error: 'Не вдалося зберегти нагадування.' }, cors);
+            }
+            return sendJson(res, 200, { reminder: data }, cors);
+          }
+
+          if (req.method === 'POST' && requestUrl.pathname === '/api/reminders/cancel') {
+            const id = String(body.id || '').trim();
+            if (!id) return sendJson(res, 400, { error: 'Потрібен id.' }, cors);
+            const { data, error } = await supabase.from('reminders').update({ status: 'cancelled' })
+              .eq('id', id).eq('property_id', propertyId).eq('status', 'scheduled').select('id');
+            if (error) {
+              if (error.code === REMINDERS_MISSING_TABLE) return notReady();
+              return sendJson(res, 500, { error: 'Не вдалося скасувати нагадування.' }, cors);
+            }
+            if (!data || !data.length) return sendJson(res, 409, { error: 'Це нагадування вже надіслано або скасовано.' }, cors);
+            return sendJson(res, 200, { ok: true }, cors);
+          }
+
+          return sendJson(res, 405, { error: 'Метод не підтримується.' }, cors);
+        })().catch(error => {
+          console.error('[reminders] request failed:', error?.code || 'UNEXPECTED_ERROR');
+          if (!res.headersSent) sendJson(res, 500, { error: 'Не вдалося обробити нагадування.' }, { 'Access-Control-Allow-Origin': '*' });
+        });
+        return;
+      }
+
       // =========================
       // TEST CHAT
       // =========================
@@ -2512,6 +2646,8 @@ const server =
               chatId,
               voice,
             } = parsed;
+
+            rememberChatContact(propertyId, 'telegram', chatId, parsed.fromName);
 
             if (
               !computeAccess(
@@ -4991,6 +5127,8 @@ server.listen(
         console.error('[monobank] payment check cycle failed:', error.message);
       });
     }, MONOBANK_CHECK_INTERVAL_MS);
+
+    setInterval(() => { runReminderChecks(); }, REMINDER_CHECK_INTERVAL_MS).unref?.();
 
     // Run off the request path; a failed Meta/DB check must not block service.
     setTimeout(runWhatsAppTokenMaintenance, 30000).unref?.();

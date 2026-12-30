@@ -15,6 +15,7 @@ const DEFAULT_STATE = {
   escalations: [], // rows from the `escalations` table for the current property
   conversations: [], // rows from the `conversations` table: { property_id, channel, chat_id, messages }
   bookings: [], // rows from the `bookings` table for the current property
+  reminders: [], // rows from the `reminders` table
   users: {}, // email -> { password, user }
   signInError: null,
   failNextRequest: null, // url substring to fail once
@@ -472,6 +473,44 @@ async function installBackendMock(page, initialState = {}) {
     { pid: params.get('propertyId'), channel: params.get('channel'), chatId: params.get('chatId') });
     if (!conv) return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not found' }) });
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ messages: conversationView.visibleMessages(conv.messages) }) });
+  });
+  // Reminders: same validation module as the real server; recipients are
+  // the business's Telegram/Viber conversations.
+  const remindersLogic = require('../../../../staymate-concierge-brain/reminders');
+  const reminderRecipientsFor = (rows) => conversationView.summarizeConversations(rows.filter((c) => remindersLogic.REMINDER_CHANNELS.includes(c.channel)))
+    .map((c) => ({ channel: c.channel, chatId: c.chatId, name: null, preview: c.preview, updatedAt: c.updatedAt }));
+  await page.route((url) => url.pathname === '/api/reminders', async (route) => {
+    const req = route.request();
+    if (req.method() === 'GET') {
+      const pid = new URL(req.url()).searchParams.get('propertyId');
+      const st = await page.evaluate(() => ({ reminders: window.__qaState.reminders || [], conversations: window.__qaState.conversations || [] }));
+      const rows = st.conversations.filter((c) => !c.property_id || c.property_id === pid);
+      const list = st.reminders.filter((r) => r.property_id === pid).slice().sort((a, b) => String(b.send_at).localeCompare(String(a.send_at)));
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ reminders: list, recipients: reminderRecipientsFor(rows) }) });
+    }
+    const body = JSON.parse(req.postData() || '{}');
+    const check = remindersLogic.validateReminderInput(body);
+    if (!check.ok) return route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ error: check.error }) });
+    const reminder = await page.evaluate(({ pid, v }) => {
+      const st = window.__qaState;
+      const known = (st.conversations || []).some((c) => (!c.property_id || c.property_id === pid) && c.channel === v.channel && String(c.chat_id) === v.chatId);
+      if (!known) return null;
+      const r = { id: 'r' + ((st.reminders || []).length + 1), property_id: pid, channel: v.channel, chat_id: v.chatId, text: v.text, send_at: v.sendAt, status: 'scheduled' };
+      st.reminders = (st.reminders || []).concat([r]);
+      return r;
+    }, { pid: body.propertyId, v: check.value });
+    if (!reminder) return route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ error: 'Цей клієнт ще не писав вашому боту.' }) });
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ reminder }) });
+  });
+  await page.route((url) => url.pathname === '/api/reminders/cancel', async (route) => {
+    const body = JSON.parse(route.request().postData() || '{}');
+    const ok = await page.evaluate(({ pid, id }) => {
+      const r = (window.__qaState.reminders || []).find((x) => x.id === id && x.property_id === pid && x.status === 'scheduled');
+      if (!r) return false;
+      r.status = 'cancelled';
+      return true;
+    }, { pid: body.propertyId, id: body.id });
+    return route.fulfill({ status: ok ? 200 : 409, contentType: 'application/json', body: JSON.stringify(ok ? { ok: true } : { error: 'already sent' }) });
   });
   // Mirrors the real /api/escalations/status: resolving closes EVERY open
   // escalation of the same conversation (the AI stays paused while any one
