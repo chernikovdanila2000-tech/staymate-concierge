@@ -208,6 +208,10 @@ td.del-col button{background:none; border:none; color:var(--warn); font-size:18p
 .esc-badge.status-resolved{background:var(--accent-soft); color:var(--accent-text);}
 .esc-row-reason{font-size:14px; color:var(--ink);}
 .esc-row-meta{font-size:12px; color:var(--muted); margin-top:4px;}
+.chats-filter{display:flex; gap:10px; flex-wrap:wrap; margin:6px 0 14px;}
+.chats-filter select,.chats-filter input{flex:1 1 180px; min-width:0;}
+.esc-badge.chat-channel{background:var(--surface); border:1px solid var(--line); color:var(--ink);}
+.chat-row-preview{font-size:13.5px; color:var(--ink-soft); margin-top:6px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
 .esc-chat{max-height:320px; overflow-y:auto; margin-top:14px; padding:14px; background:var(--bg); border-radius:var(--radius-s); border:1px solid var(--line);}
 .esc-msg{max-width:82%; padding:9px 13px; border-radius:14px; font-size:13.5px; line-height:1.45; margin-bottom:8px; clear:both;}
 .esc-msg.from-guest{background:var(--surface); border:1px solid var(--line); float:left; margin-right:auto;}
@@ -428,6 +432,7 @@ footer{border-top:1px solid var(--line); padding:32px 0;}
       <button class="dash-tab active" type="button" data-tab="overview" data-i18n="dash.tab.overview">Огляд</button>
       <button class="dash-tab" type="button" data-tab="channels" data-i18n="dash.tab.channels">Канали</button>
       <button class="dash-tab" type="button" data-tab="bookings" data-i18n="dash.tab.bookings">Броні</button>
+      <button class="dash-tab" type="button" data-tab="chats" data-i18n="dash.tab.chats">Переписки</button>
       <button class="dash-tab" type="button" data-tab="escalations"><span data-i18n="dash.tab.escalations">Ескалації</span><span class="esc-tab-badge hidden" id="escTabBadge">0</span></button>
     </div>
 
@@ -770,6 +775,25 @@ footer{border-top:1px solid var(--line); padding:32px 0;}
     </div>
     </div><!-- /tabBookings -->
 
+    <div id="tabChats" class="hidden">
+    <div class="card">
+      <h2 data-i18n="chats.title">Переписки</h2>
+      <p class="hint" data-i18n="chats.hint">Усі розмови клієнтів з ботом у всіх каналах. Нові — зверху.</p>
+      <div class="chats-filter">
+        <select id="chatsChannel" aria-label="Канал">
+          <option value="" data-i18n="chats.allChannels">Усі канали</option>
+          <option value="telegram">Telegram</option><option value="instagram">Instagram</option><option value="messenger">Messenger</option>
+          <option value="whatsapp">WhatsApp</option><option value="viber">Viber</option><option value="website" data-i18n="chats.website">Сайт</option>
+        </select>
+        <input type="search" id="chatsSearch" data-i18n-ph="chats.search" placeholder="Пошук за останнім повідомленням">
+        <button type="button" class="btn-secondary" id="chatsRefresh" data-i18n="chats.refresh">Оновити</button>
+      </div>
+      <div id="chatsList"></div>
+      <p id="chatsLoadError" class="msg error hidden" role="alert"></p>
+      <p class="hint rooms-empty hidden" id="chatsEmptyHint" data-i18n="chats.empty">Переписок поки немає — вони з'являться, щойно клієнти напишуть боту.</p>
+    </div>
+    </div><!-- /tabChats -->
+
     <div id="tabEscalations" class="hidden">
     <div class="card">
       <h2 data-i18n="esc.title">Ескалації</h2>
@@ -780,6 +804,17 @@ footer{border-top:1px solid var(--line); padding:32px 0;}
     </div>
     </div><!-- /tabEscalations -->
 
+  </div>
+
+  <div class="modal-overlay hidden" id="chatModal">
+    <div class="modal-box" style="max-width:640px;">
+      <h2 data-i18n="chats.modal.title">Переписка</h2>
+      <p class="hint" id="chatModalMeta" style="margin-top:2px;"></p>
+      <div id="chatHistory" class="esc-chat" style="max-height:60vh;"></div>
+      <div class="actions">
+        <button type="button" class="btn-secondary" id="chatModalClose" data-i18n="common.close">Закрити</button>
+      </div>
+    </div>
   </div>
 
   <div class="modal-overlay hidden" id="escalationModal">
@@ -936,7 +971,8 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
       "loading.checking":"Завантаження кабінету…","loading.error":"Не вдалося завантажити дані. Перевірте інтернет-з'єднання.","loading.retry":"Спробувати знову",
 
       "dash.lede":"Тут ви керуєте даними, які бачить і використовує ШІ-адміністратор у всіх підключених каналах.",
-      "dash.tab.overview":"Огляд","dash.tab.channels":"Канали","dash.tab.bookings":"Броні","dash.tab.escalations":"Ескалації",
+      "dash.tab.overview":"Огляд","dash.tab.channels":"Канали","dash.tab.bookings":"Броні","dash.tab.escalations":"Ескалації","dash.tab.chats":"Переписки",
+      "chats.title":"Переписки","chats.hint":"Усі розмови клієнтів з ботом у всіх каналах. Нові — зверху.","chats.allChannels":"Усі канали","chats.website":"Сайт","chats.search":"Пошук за останнім повідомленням","chats.refresh":"Оновити","chats.empty":"Переписок поки немає — вони з'являться, щойно клієнти напишуть боту.","chats.noMatch":"Нічого не знайдено.","chats.modal.title":"Переписка","chats.msgs":"повідом.","chats.from.guest":"Клієнт","chats.from.bot":"Бот","chats.from.owner":"Ви","chats.loadError":"Не вдалося завантажити переписки. Спробуйте ще раз.","chats.chat":"чат",
 
       "esc.title":"Ескалації","esc.hint":"Звернення гостей, з якими ШІ-адміністратор не впорався сам і передав вам — тут ви бачите весь діалог і можете відповісти гостю напряму.",
       "esc.empty":"Ескалацій поки немає — усі звернення гостей ШІ-адміністратор обробляє сам.",
@@ -1157,7 +1193,8 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
       "loading.checking":"Loading your cabinet…","loading.error":"Couldn't load your data. Check your internet connection.","loading.retry":"Try again",
 
       "dash.lede":"Here you manage the data the AI administrator sees and uses across every connected channel.",
-      "dash.tab.overview":"Overview","dash.tab.channels":"Channels","dash.tab.bookings":"Bookings","dash.tab.escalations":"Escalations",
+      "dash.tab.overview":"Overview","dash.tab.channels":"Channels","dash.tab.bookings":"Bookings","dash.tab.escalations":"Escalations","dash.tab.chats":"Conversations",
+      "chats.title":"Conversations","chats.hint":"Every customer conversation with the bot across all channels. Newest first.","chats.allChannels":"All channels","chats.website":"Website","chats.search":"Search the latest message","chats.refresh":"Refresh","chats.empty":"No conversations yet — they appear as soon as customers message the bot.","chats.noMatch":"Nothing found.","chats.modal.title":"Conversation","chats.msgs":"msgs","chats.from.guest":"Customer","chats.from.bot":"Bot","chats.from.owner":"You","chats.loadError":"Could not load conversations. Please try again.","chats.chat":"chat",
 
       "esc.title":"Escalations","esc.hint":"Guest requests the AI administrator couldn't handle on its own and passed to you — you can see the whole conversation here and reply to the guest directly.",
       "esc.empty":"No escalations yet — the AI administrator is handling every guest request on its own.",
@@ -2321,9 +2358,92 @@ document.getElementById('burgerBtn').addEventListener('click', () => {
       document.getElementById('tabChannels').classList.toggle('hidden', tab !== 'channels');
       document.getElementById('tabBookings').classList.toggle('hidden', tab !== 'bookings');
       document.getElementById('tabEscalations').classList.toggle('hidden', tab !== 'escalations');
+      document.getElementById('tabChats').classList.toggle('hidden', tab !== 'chats');
+      if (tab === 'chats' && currentProperty) fetchChats();
       if (tab === 'escalations' && currentProperty) fetchEscalations();
     });
   });
+
+  // ---- Переписки: усі розмови клієнтів з ботом (лише читання). Сервер
+  // віддає тільки розмови цього бізнесу і тільки видимий текст. ----
+  let chats = [];
+  function formatChatTime(iso) {
+    if (!iso) return '';
+    const locale = getLang() === 'en' ? 'en-GB' : 'uk-UA';
+    return new Date(iso).toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  }
+  function chatChannelLabel(channel, lang) {
+    return channel === 'website' ? t('chats.website', lang) : t('ch.' + channel + '.name', lang);
+  }
+  async function fetchChats() {
+    const errorNode = document.getElementById('chatsLoadError');
+    errorNode.classList.add('hidden');
+    try {
+      const headers = await authHeader();
+      const response = await fetch(API_BASE_URL + '/api/conversations?propertyId=' + encodeURIComponent(currentProperty.property_id), { headers });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'HTTP ' + response.status);
+      chats = Array.isArray(result.conversations) ? result.conversations : [];
+      renderChatsList();
+    } catch (error) {
+      console.error('[chats] load failed:', error);
+      document.getElementById('chatsEmptyHint').classList.add('hidden');
+      document.getElementById('chatsList').innerHTML = '';
+      errorNode.textContent = t('chats.loadError', getLang());
+      errorNode.classList.remove('hidden');
+    }
+  }
+  function renderChatsList() {
+    const lang = getLang();
+    const list = document.getElementById('chatsList');
+    const emptyHint = document.getElementById('chatsEmptyHint');
+    const channel = document.getElementById('chatsChannel').value;
+    const q = document.getElementById('chatsSearch').value.trim().toLowerCase();
+    if (!chats.length) { list.innerHTML = ''; emptyHint.textContent = t('chats.empty', lang); emptyHint.classList.remove('hidden'); return; }
+    const shown = chats.filter((c) => (!channel || c.channel === channel) && (!q || (c.preview || '').toLowerCase().includes(q)));
+    if (!shown.length) { list.innerHTML = ''; emptyHint.textContent = t('chats.noMatch', lang); emptyHint.classList.remove('hidden'); return; }
+    emptyHint.classList.add('hidden');
+    list.innerHTML = shown.map((c) => `
+      <button type="button" class="esc-row chat-row" data-channel="${escapeHtml(c.channel)}" data-chat="${escapeHtml(c.chatId)}">
+        <div class="esc-row-head">
+          <div class="esc-row-badges"><span class="esc-badge chat-channel">${escapeHtml(chatChannelLabel(c.channel, lang))}</span>
+            <span class="hint" style="font-size:12px;">${escapeHtml(t('chats.chat', lang))} ${escapeHtml(String(c.chatId).slice(-6))} · ${c.count} ${escapeHtml(t('chats.msgs', lang))}</span></div>
+          <span class="hint" style="font-size:12px;">${escapeHtml(formatChatTime(c.updatedAt))}</span>
+        </div>
+        <div class="chat-row-preview">${c.lastFrom ? '<b>' + escapeHtml(t('chats.from.' + c.lastFrom, lang)) + ':</b> ' : ''}${escapeHtml(c.preview || '')}</div>
+      </button>`).join('');
+    list.querySelectorAll('.chat-row').forEach((row) => {
+      row.addEventListener('click', () => openChat(row.dataset.channel, row.dataset.chat));
+    });
+  }
+  async function openChat(channel, chatId) {
+    const lang = getLang();
+    const c = chats.find((x) => x.channel === channel && x.chatId === chatId);
+    document.getElementById('chatModalMeta').textContent = chatChannelLabel(channel, lang) + ' · ' + t('chats.chat', lang) + ' ' + chatId + (c && c.updatedAt ? ' · ' + formatChatTime(c.updatedAt) : '');
+    const box = document.getElementById('chatHistory');
+    box.innerHTML = `<p class="hint" style="text-align:center;">${t('common.loading', lang)}</p>`;
+    document.getElementById('chatModal').classList.remove('hidden');
+    try {
+      const headers = await authHeader();
+      const params = new URLSearchParams({ propertyId: currentProperty.property_id, channel, chatId });
+      const response = await fetch(API_BASE_URL + '/api/conversations/history?' + params, { headers });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'HTTP ' + response.status);
+      const messages = Array.isArray(result.messages) ? result.messages : [];
+      box.innerHTML = messages.length
+        ? messages.map((m) => `<div class="esc-msg from-${m.from === 'guest' ? 'guest' : (m.from === 'owner' ? 'owner' : 'bot')}">${escapeHtml(m.text)}</div>`).join('') + '<div class="esc-msg-clear"></div>'
+        : `<p class="hint" style="text-align:center;">${t('esc.noHistory', lang)}</p>`;
+      box.scrollTop = box.scrollHeight;
+    } catch (error) {
+      console.error('[chats] history failed:', error);
+      box.textContent = t('chats.loadError', lang);
+    }
+  }
+  document.getElementById('chatsChannel').addEventListener('change', renderChatsList);
+  document.getElementById('chatsSearch').addEventListener('input', renderChatsList);
+  document.getElementById('chatsRefresh').addEventListener('click', () => { if (currentProperty) fetchChats(); });
+  document.getElementById('chatModalClose').addEventListener('click', () => document.getElementById('chatModal').classList.add('hidden'));
+  document.getElementById('chatModal').addEventListener('click', (e) => { if (e.target.id === 'chatModal') e.target.classList.add('hidden'); });
 
   // ---- Ескалації: звернення, які ШІ-адміністратор не зміг вирішити сам і
   // передав живій людині (escalate_to_human у tools.js на бекенді). Власник

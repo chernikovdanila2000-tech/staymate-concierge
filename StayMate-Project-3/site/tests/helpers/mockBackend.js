@@ -454,6 +454,25 @@ async function installBackendMock(page, initialState = {}) {
     }
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ messages }) });
   });
+  // The Conversations tab: same summaries and visible-text filter as the
+  // real server (the module is shared, so the mock cannot drift from it).
+  const conversationView = require('../../../../staymate-concierge-brain/conversation-view');
+  await page.route((url) => url.pathname === '/api/conversations', async (route) => {
+    const propertyId = new URL(route.request().url()).searchParams.get('propertyId');
+    const rows = await page.evaluate((pid) => (window.__qaState.conversations || [])
+      .filter((c) => !c.property_id || c.property_id === pid)
+      .slice()
+      .sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || ''))), propertyId);
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ conversations: conversationView.summarizeConversations(rows) }) });
+  });
+  await page.route((url) => url.pathname === '/api/conversations/history', async (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const conv = await page.evaluate(({ pid, channel, chatId }) => (window.__qaState.conversations || [])
+      .find((c) => (!c.property_id || c.property_id === pid) && c.channel === channel && String(c.chat_id) === chatId) || null,
+    { pid: params.get('propertyId'), channel: params.get('channel'), chatId: params.get('chatId') });
+    if (!conv) return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not found' }) });
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ messages: conversationView.visibleMessages(conv.messages) }) });
+  });
   // Mirrors the real /api/escalations/status: resolving closes EVERY open
   // escalation of the same conversation (the AI stays paused while any one
   // is open); reopening touches only the clicked one.

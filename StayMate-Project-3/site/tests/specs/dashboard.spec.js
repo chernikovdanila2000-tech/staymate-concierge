@@ -1099,3 +1099,61 @@ test.describe('Plans — four fixed plans and the Viber add-on', () => {
     expect(page.url()).toContain('/cabinet/');
   });
 });
+
+test.describe('Dashboard — Conversations tab', () => {
+  const baseSession = { user: { id: 'u1', email: 'user@example.com', created_at: new Date().toISOString() } };
+  const baseProperty = {
+    property_id: 'p1', hotel_name: 'Школа', business_type: 'Мовна школа', subscription_status: 'active', subscription_plan: 'pro',
+    subscription_active_until: new Date(Date.now() + 28 * 86400000).toISOString(),
+  };
+  const conversations = [
+    { property_id: 'p1', channel: 'telegram', chat_id: '555001', updated_at: '2026-12-30T09:00:00Z', messages: [
+      { role: 'user', content: 'Скільки коштує урок?' },
+      { role: 'assistant', content: [{ type: 'thinking', thinking: 'internal-note' }, { type: 'text', text: 'Урок — 400 грн.' }] },
+    ] },
+    { property_id: 'p1', channel: 'instagram', chat_id: '777002', updated_at: '2026-12-30T11:00:00Z', messages: [
+      { role: 'user', content: 'Є місця на суботу?' },
+      { role: 'assistant', content: 'Так, о 10:00.' },
+      { role: 'assistant', content: 'Чекаємо вас!', from_owner: true },
+    ] },
+    { property_id: 'other', channel: 'telegram', chat_id: '999', updated_at: '2026-12-30T12:00:00Z', messages: [{ role: 'user', content: 'Чужа розмова' }] },
+  ];
+
+  test('lists every conversation of this business, newest first, and opens the full chat', async ({ page }) => {
+    await installBackendMock(page, { session: baseSession, property: baseProperty, conversations });
+    await page.goto('/cabinet/');
+    await expect(page.locator('#dashScreen')).not.toHaveClass(/hidden/, { timeout: 5000 });
+    await page.click('.dash-tab[data-tab="chats"]');
+    const rows = page.locator('#chatsList .chat-row');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.first()).toContainText('Чекаємо вас!');
+    await expect(page.locator('#chatsList')).not.toContainText('Чужа розмова');
+    await rows.nth(1).click();
+    await expect(page.locator('#chatModal')).not.toHaveClass(/hidden/);
+    await expect(page.locator('#chatHistory .esc-msg')).toHaveCount(2);
+    await expect(page.locator('#chatHistory')).toContainText('Скільки коштує урок?');
+    await expect(page.locator('#chatHistory')).toContainText('Урок — 400 грн.');
+    await expect(page.locator('#chatHistory')).not.toContainText('internal-note');
+  });
+
+  test('filters by channel and by text, and shows an empty state', async ({ page }) => {
+    await installBackendMock(page, { session: baseSession, property: baseProperty, conversations });
+    await page.goto('/cabinet/');
+    await expect(page.locator('#dashScreen')).not.toHaveClass(/hidden/, { timeout: 5000 });
+    await page.click('.dash-tab[data-tab="chats"]');
+    await page.selectOption('#chatsChannel', 'telegram');
+    await expect(page.locator('#chatsList .chat-row')).toHaveCount(1);
+    await page.selectOption('#chatsChannel', '');
+    await page.fill('#chatsSearch', 'немає такого');
+    await expect(page.locator('#chatsList .chat-row')).toHaveCount(0);
+    await expect(page.locator('#chatsEmptyHint')).toBeVisible();
+  });
+
+  test('a business with no conversations sees a friendly empty state', async ({ page }) => {
+    await installBackendMock(page, { session: baseSession, property: baseProperty, conversations: [] });
+    await page.goto('/cabinet/');
+    await expect(page.locator('#dashScreen')).not.toHaveClass(/hidden/, { timeout: 5000 });
+    await page.click('.dash-tab[data-tab="chats"]');
+    await expect(page.locator('#chatsEmptyHint')).toContainText('Переписок поки немає');
+  });
+});

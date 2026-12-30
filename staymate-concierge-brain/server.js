@@ -42,6 +42,7 @@ const {
   invalidateChannel,
 } = require('./channels');
 const { getHistory, saveHistory } = require('./conversations');
+const { summarizeConversations, visibleMessages } = require('./conversation-view');
 const { isConversationTakenOver, resolveConversationEscalations } = require('./takeover');
 const { MAX_AUDIO_BYTES, transcribeAudio } = require('./transcription');
 const { runOnboardingTurn } = require('./onboarding');
@@ -2224,6 +2225,72 @@ const server =
           console.error('[escalations] read failed:', error?.code || 'UNEXPECTED_ERROR');
           if (!res.headersSent) {
             sendJson(res, 500, { error: 'Не вдалося завантажити дані звернення.' }, { 'Access-Control-Allow-Origin': '*' });
+          }
+        });
+        return;
+      }
+
+      // All of the owner's conversations with the bot, read-only. Same owner
+      // check as the escalation APIs: never another business's chats, and
+      // only the words people wrote (no tool calls or hidden reasoning).
+      if (req.method === 'OPTIONS' && ['/api/conversations', '/api/conversations/history'].includes(requestUrl.pathname)) {
+        res.writeHead(204, {
+          'Access-Control-Allow-Origin': '*',
+          'Access-Control-Allow-Methods': 'GET, OPTIONS',
+          'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+        });
+        return res.end();
+      }
+
+      if (req.method === 'GET' && ['/api/conversations', '/api/conversations/history'].includes(requestUrl.pathname)) {
+        const cors = { 'Access-Control-Allow-Origin': '*' };
+        (async () => {
+          const propertyId = requestUrl.searchParams.get('propertyId');
+          if (!propertyId) return sendJson(res, 400, { error: 'Потрібен propertyId.' }, cors);
+          try {
+            await requireOwnedProperty(req, propertyId, { allowMetaReview: true });
+          } catch (authError) {
+            return sendJson(res, authError.status || 401, { error: authError.message }, cors);
+          }
+          const reviewChannels = ['instagram', 'messenger'];
+
+          if (requestUrl.pathname === '/api/conversations') {
+            let query = supabase
+              .from('conversations')
+              .select('channel, chat_id, messages, updated_at')
+              .eq('property_id', propertyId);
+            if (req.metaReviewAccess) query = query.in('channel', reviewChannels);
+            const { data, error } = await query.order('updated_at', { ascending: false }).limit(300);
+            if (error) {
+              console.error('[conversations] list failed:', error.code || 'DATABASE_ERROR');
+              return sendJson(res, 500, { error: 'Не вдалося завантажити переписки.' }, cors);
+            }
+            return sendJson(res, 200, { conversations: summarizeConversations(data) }, cors);
+          }
+
+          const channel = requestUrl.searchParams.get('channel');
+          const chatId = requestUrl.searchParams.get('chatId');
+          if (!channel || !chatId) return sendJson(res, 400, { error: 'Потрібні channel і chatId.' }, cors);
+          if (req.metaReviewAccess && !reviewChannels.includes(channel)) {
+            return sendJson(res, 403, { error: 'Review access is limited to Instagram and Messenger.' }, cors);
+          }
+          const { data, error } = await supabase
+            .from('conversations')
+            .select('messages')
+            .eq('property_id', propertyId)
+            .eq('channel', channel)
+            .eq('chat_id', String(chatId))
+            .maybeSingle();
+          if (error) {
+            console.error('[conversations] history failed:', error.code || 'DATABASE_ERROR');
+            return sendJson(res, 500, { error: 'Не вдалося завантажити переписку.' }, cors);
+          }
+          if (!data) return sendJson(res, 404, { error: 'Переписку не знайдено.' }, cors);
+          return sendJson(res, 200, { messages: visibleMessages(data.messages) }, cors);
+        })().catch(error => {
+          console.error('[conversations] read failed:', error?.code || 'UNEXPECTED_ERROR');
+          if (!res.headersSent) {
+            sendJson(res, 500, { error: 'Не вдалося завантажити переписки.' }, { 'Access-Control-Allow-Origin': '*' });
           }
         });
         return;
